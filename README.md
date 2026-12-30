@@ -1,31 +1,33 @@
 # site-highlighter
 
-GoodNotes風の独立レイヤー Web マーカー＆正方形フローティング付箋（iPhone / iPad Safari Userscripts 対応）。
+GoodNotes風の独立レイヤー Web マーカー＆正方形フローティング付箋（v0.2 / iPhone・iPad Safari Userscripts 対応）。
 
 ## ディレクトリ構成
 
 ```text
 .
 ├── 1.js                      # 元の参照用試作コード（無変更で保持）
-├── package.json              # ゼロ依存ビルドスクリプト定義
+├── package.json              # ゼロ依存ビルドスクリプト定義（v0.2.0）
 ├── scripts/
-│   └── build.mjs             # Node.js標準モジュールのみで動作するビルドスクリプト
+│   └── build.mjs             # Node.js標準モジュールのみのビルド＆キャッシュクエリ更新
 ├── src/
-│   ├── constants.js          # 定数・デフォルトパレット定義
-│   ├── utils.js              # URL正規化・ハッシュ・ID・色変換
+│   ├── constants.js          # 定数・デフォルトパレット・ブロックセレクタ
+│   ├── utils.js              # URL正規化・ハッシュ・ID・色変換・note生成
 │   ├── state.js              # アプリケーション状態管理
-│   ├── storage.js            # GM API / localStorage フォールバック永続化
+│   ├── storage.js            # GM API / localStorage フォールバック（pageNote予約枠対応）
 │   ├── styles.js             # Shadow DOM 用スタイル
-│   ├── highlight.js          # CSS Custom Highlight API 描画・アンカー・バッジ
+│   ├── anchor.js             # テキスト範囲アンカー＆段落ブロックアンカー
+│   ├── highlight.js          # CSS Custom Highlight API 描画・右端クランプ＆縦ずらしバッジ
 │   ├── handwriting.js        # 500x500 SVG 手書きパッド・ペン自動検知
+│   ├── popover.js            # マーカータップ時の1行ミニポップオーバー・削除ガード
 │   ├── card-ui.js            # 正方形フローティング付箋カードUI
-│   ├── list-modal.js         # 一覧モーダル（バージョン・ビルド時刻表示）
-│   └── main.js               # エントリポイント・選択退避・イベント結線
+│   ├── list-modal.js         # 一覧モーダル（種別判別・バージョン/ビルド時刻表示）
+│   └── main.js               # エントリポイント・3区画バー・付箋配置モード
 ├── dist/
 │   └── gn-sticky.user.js     # Userscripts 拡張機能用の単一ファイル（自動生成）
 └── docs/
-    ├── SPEC.md               # 仕様書
-    ├── index.html            # GitHub Pages 実機テスト用ページ
+    ├── SPEC.md               # 仕様書（v0.2 統合版）
+    ├── index.html            # GitHub Pages 実機テスト用ページ（?v=クエリ自動更新）
     └── gn-sticky.bundle.js   # テスト用HTMLから読み込むバンドル（自動生成）
 ```
 
@@ -37,17 +39,18 @@ Node.js 18 以上があれば外部パッケージのインストール不要で
 npm run build
 ```
 
-実行すると以下2ファイルが自動生成され、`package.json` のバージョン番号とビルド時刻（JST）が埋め込まれます。
+実行すると以下が自動生成・更新され、`package.json` のバージョン番号とビルド時刻（JST）が埋め込まれます。
 
 - `dist/gn-sticky.user.js`：Userscripts 用のメタデータヘッダ付き単一ファイル
 - `docs/gn-sticky.bundle.js`：`docs/index.html` から直接読み込むテスト用スクリプト
+- `docs/index.html`：`gn-sticky.bundle.js?v=...` のキャッシュ回避クエリを自動更新
 
 ## GitHub Pages での実機テスト方法
 
 1. リポジトリの **Settings → Pages** で、Source を **Deploy from a branch**、Branch を `main` / フォルダを `/docs` に設定します。
 2. 公開URL（`https://itigopafhe.github.io/site-highlighter/`）を iPhone / iPad の Safari で開きます。
-3. 右端の「付箋」ボタンから下部バーを開き、「一覧」モーダル上部の `v0.1.1 · YYYY-MM-DD HH:mm JST` 表示で最新版が読み込まれているか確認します。
-4. テストデータを初期化したい場合は、ページ上部の「localStorage をリセット」ボタンを使用します。
+3. 旧バージョンのデータが残っている場合は、最初にページ上部の「localStorage をリセット」ボタンを押します。
+4. 右端の「ノート」ボタンから下部バーを開き、「一覧」モーダル上部の `v0.2.0 · YYYY-MM-DD HH:mm JST` 表示で最新版が読み込まれているか確認します。
 
 ## Userscripts での利用
 

@@ -9,6 +9,9 @@ export const SVG_NS = 'http://www.w3.org/2000/svg';
 export const SELECTION_CACHE_TTL_MS = 8000;
 export const PEN_ONLY_HINT_COOLDOWN_MS = 2200;
 
+export const BLOCK_ANCHOR_SELECTOR = 'p, li, h1, h2, h3, h4, h5, h6, blockquote, pre, td, dd';
+export const HEADING_SELECTOR = 'h1, h2, h3, h4, h5, h6';
+
 export const TRACKING_PARAMS = new Set([
   'utm_source', 'utm_medium', 'utm_campaign', 'utm_term', 'utm_content',
   'fbclid', 'gclid', 'yclid', 'mc_cid', 'mc_eid'

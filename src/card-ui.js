@@ -1,10 +1,10 @@
 import { PAPER_TEMPLATES, SVG_NS } from './constants.js';
 import { createHandwritingController } from './handwriting.js';
 import { getHighlightColor, getOpenAnnotation, getPaperColor } from './state.js';
+import { createEmptyNote, noteHasContent, noteHasHandwriting, noteHasText } from './utils.js';
 
 // =========================================================
 // 正方形フローティング付箋カード（回転なし即時切替・パターンB）
-// v0.1.1: 本文色ラベル分離・上端5pxカラー帯連動・紙色1行レイアウト
 // =========================================================
 export function createCardController({
   state,
@@ -81,7 +81,7 @@ export function createCardController({
   closeCardBtn.textContent = '×';
   headerActions.appendChild(closeCardBtn);
 
-  // 設定ドロップダウン（本文色・区切り線・紙色1行・罫線・このレイヤーのみ削除）
+  // 設定ドロップダウン
   const cardMenu = document.createElement('div');
   cardMenu.className = 'gn-card-menu';
   card.appendChild(cardMenu);
@@ -209,12 +209,14 @@ export function createCardController({
     paperBody.style.backgroundColor = paper.bgHex;
     const line = paper.lineHex;
 
-    // 紐づく本文ハイライト色と連動する上端5pxカラー帯を常時表示
-    if (ann.targetType === 'range') {
+    // マーカー付き付箋は上端5pxカラー帯を連動表示、色なし箇所指定付箋は標準枠線
+    if (ann.targetType === 'range' && ann.colorId) {
       const hlCol = getHighlightColor(state, ann.colorId);
+      card.classList.remove('no-hl-band');
       card.style.borderTopColor = hlCol.hex;
     } else {
-      card.style.borderTopColor = '#94a3b8';
+      card.classList.add('no-hl-band');
+      card.style.borderTopColor = '';
     }
 
     if (tpl === 'plain') {
@@ -290,8 +292,8 @@ export function createCardController({
   function renderCardMenu(ann) {
     cardMenu.textContent = '';
 
-    // 本文色変更（range注釈のみ）＋紙色・罫線との区切り線
-    if (ann.targetType === 'range') {
+    // マーカーに紐づく付箋（range かつ colorId あり）のみ「本文色」行と区切り線を表示
+    if (ann.targetType === 'range' && ann.colorId) {
       const rowHl = document.createElement('div');
       rowHl.className = 'gn-menu-row';
       const lbl = document.createElement('span');
@@ -341,6 +343,7 @@ export function createCardController({
         ann.updatedAt = new Date().toISOString();
         await onSave();
         applyPaperStyle(ann);
+        onBadgesDirty();
         renderCardMenu(ann);
       });
       paperGrid.appendChild(b);
@@ -370,13 +373,37 @@ export function createCardController({
     }
     cardMenu.appendChild(rowTpl);
 
-    // このレイヤーのみ削除
+    // 削除アクション
     const rowDel = document.createElement('div');
     rowDel.className = 'gn-menu-row';
+
+    if (ann.targetType === 'range' && ann.colorId) {
+      const delNoteOnlyBtn = document.createElement('button');
+      delNoteOnlyBtn.className = 'gn-chip-btn';
+      delNoteOnlyBtn.textContent = '付箋のみ削除';
+      delNoteOnlyBtn.addEventListener('click', async () => {
+        if (noteHasContent(ann.note) && !window.confirm('この付箋の内容を削除しますか？（本文のマーカーは残ります）')) {
+          return;
+        }
+        ann.note = null;
+        ann.updatedAt = new Date().toISOString();
+        await onSave();
+        onHighlightsDirty();
+        onBottomBarDirty();
+        if (state.isListOpen) onListDirty();
+        closeCard();
+        showToast('付箋を削除しました（マーカーは保持）');
+      });
+      rowDel.appendChild(delNoteOnlyBtn);
+    }
+
     const delBtn = document.createElement('button');
     delBtn.className = 'gn-chip-btn danger';
-    delBtn.textContent = 'このマーカー・付箋だけを削除';
+    delBtn.textContent = ann.targetType === 'range' && ann.colorId ? 'マーカーごと削除' : 'この付箋を削除';
     delBtn.addEventListener('click', async () => {
+      if (noteHasContent(ann.note) && !window.confirm('この注釈を削除しますか？')) {
+        return;
+      }
       const targetId = ann.id;
       state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== targetId);
       await onSave();
@@ -385,8 +412,12 @@ export function createCardController({
       onBottomBarDirty();
       if (state.isListOpen) onListDirty();
 
-      if (state.overlapIds.length > 0) {
-        openCardForAnnotation(state.overlapIds[0], state.overlapIds);
+      const nextStickyId = state.overlapIds.find((id) => {
+        const found = state.pageData.annotations.find((a) => a.id === id);
+        return found && found.note;
+      });
+      if (nextStickyId) {
+        openCardForAnnotation(nextStickyId, state.overlapIds);
         showToast('選択レイヤーを削除しました（下の層は保持）');
       } else {
         closeCard();
@@ -399,7 +430,7 @@ export function createCardController({
 
   function renderCard() {
     const ann = getOpenAnnotation(state);
-    if (!ann) {
+    if (!ann || !ann.note) {
       card.classList.remove('open');
       return;
     }
@@ -410,8 +441,12 @@ export function createCardController({
 
     // 重なり切替チップ
     overlapBox.textContent = '';
-    if (state.overlapIds.length > 1) {
-      for (const oid of state.overlapIds) {
+    const stickyOverlaps = state.overlapIds.filter((oid) => {
+      const oAnn = state.pageData.annotations.find((a) => a.id === oid);
+      return oAnn && oAnn.note && oAnn.colorId;
+    });
+    if (stickyOverlaps.length > 1) {
+      for (const oid of stickyOverlaps) {
         const oAnn = state.pageData.annotations.find((a) => a.id === oid);
         if (!oAnn) continue;
         const col = getHighlightColor(state, oAnn.colorId);
@@ -428,8 +463,8 @@ export function createCardController({
     }
 
     // タブ状態＆反対側の中身ドット
-    const hasText = Boolean(ann.note.text.body && ann.note.text.body.trim().length > 0);
-    const hasHw = ann.note.handwriting.strokes.length > 0;
+    const hasText = noteHasText(ann.note);
+    const hasHw = noteHasHandwriting(ann.note);
     segTextBtn.classList.toggle('active', state.activeTab === 'text');
     segHwBtn.classList.toggle('active', state.activeTab === 'handwriting');
     segTextDot.classList.toggle('show', state.activeTab === 'handwriting' && hasText);
@@ -461,10 +496,9 @@ export function createCardController({
     const ann = getOpenAnnotation(state);
     textEdit.blur();
     state.isTextEditing = false;
-    if (ann) {
+    if (ann && ann.note) {
       ann.note.text.body = textEdit.value;
-      ann.note.hasContent =
-        ann.note.text.body.trim().length > 0 || ann.note.handwriting.strokes.length > 0;
+      ann.note.hasContent = noteHasContent(ann.note);
       ann.updatedAt = new Date().toISOString();
       await onSave();
       onBadgesDirty();
@@ -475,6 +509,9 @@ export function createCardController({
   function openCardForAnnotation(annId, overlapIds, forcedTab) {
     const ann = state.pageData.annotations.find((a) => a.id === annId);
     if (!ann) return;
+    if (!ann.note) {
+      ann.note = createEmptyNote(state.meta, forcedTab || 'text');
+    }
 
     state.openAnnId = annId;
     state.overlapIds = Array.isArray(overlapIds) && overlapIds.length > 0 ? overlapIds : [annId];
@@ -486,8 +523,8 @@ export function createCardController({
     if (forcedTab) {
       state.activeTab = forcedTab;
     } else {
-      const hasText = Boolean(ann.note.text.body && ann.note.text.body.trim().length > 0);
-      const hasHw = ann.note.handwriting.strokes.length > 0;
+      const hasText = noteHasText(ann.note);
+      const hasHw = noteHasHandwriting(ann.note);
       if (!hasText && hasHw) {
         state.activeTab = 'handwriting';
       } else {
@@ -523,7 +560,7 @@ export function createCardController({
     if (state.activeTab === 'text') return;
     const ann = getOpenAnnotation(state);
     state.activeTab = 'text';
-    if (ann) {
+    if (ann && ann.note) {
       ann.note.lastActiveSide = 'text';
       await onSave();
     }
@@ -535,7 +572,7 @@ export function createCardController({
     await commitTextEditIfNeeded();
     const ann = getOpenAnnotation(state);
     state.activeTab = 'handwriting';
-    if (ann) {
+    if (ann && ann.note) {
       ann.note.lastActiveSide = 'handwriting';
       await onSave();
     }
@@ -571,10 +608,9 @@ export function createCardController({
     clearTimeout(textSaveTimer);
     textSaveTimer = setTimeout(async () => {
       const ann = getOpenAnnotation(state);
-      if (!ann) return;
+      if (!ann || !ann.note) return;
       ann.note.text.body = textEdit.value;
-      ann.note.hasContent =
-        ann.note.text.body.trim().length > 0 || ann.note.handwriting.strokes.length > 0;
+      ann.note.hasContent = noteHasContent(ann.note);
       ann.updatedAt = new Date().toISOString();
       await onSave();
       onBadgesDirty();
@@ -609,8 +645,8 @@ export function createCardController({
     const listText = others
       .map((a, idx) => {
         const title = a.anchor
-          ? a.anchor.exact.slice(0, 18)
-          : a.note.text.body.slice(0, 18) || '独立付箋';
+          ? (a.anchor.exact || a.anchor.headText || '箇所指定付箋').slice(0, 18)
+          : (a.note && a.note.text.body.slice(0, 18)) || '付箋';
         return idx + 1 + ': ' + title;
       })
       .join('\n');
@@ -618,7 +654,9 @@ export function createCardController({
     const index = parseInt(picked, 10) - 1;
     if (isNaN(index) || index < 0 || index >= others.length) return;
     const target = others[index];
-    const defaultName = target.anchor ? target.anchor.exact.slice(0, 14) : '関連メモ';
+    const defaultName = target.anchor
+      ? (target.anchor.exact || target.anchor.headText || '関連メモ').slice(0, 14)
+      : '関連メモ';
     const label = window.prompt('表示名を入力してください', defaultName) || defaultName;
     insertAtCursor('[[note:' + target.id + '|' + label.trim() + ']]');
   });

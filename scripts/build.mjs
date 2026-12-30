@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,21 +12,27 @@ const MODULE_ORDER = [
   'state.js',
   'storage.js',
   'styles.js',
+  'anchor.js',
   'highlight.js',
   'handwriting.js',
+  'popover.js',
   'card-ui.js',
   'list-modal.js',
   'main.js'
 ];
 
-function formatJstBuildTime(date) {
+function formatJstBuildInfo(date) {
   const jst = new Date(date.getTime() + 9 * 60 * 60 * 1000);
   const yyyy = jst.getUTCFullYear();
   const mm = String(jst.getUTCMonth() + 1).padStart(2, '0');
   const dd = String(jst.getUTCDate()).padStart(2, '0');
   const hh = String(jst.getUTCHours()).padStart(2, '0');
   const mi = String(jst.getUTCMinutes()).padStart(2, '0');
-  return `${yyyy}-${mm}-${dd} ${hh}:${mi} JST`;
+  const ss = String(jst.getUTCSeconds()).padStart(2, '0');
+  return {
+    display: `${yyyy}-${mm}-${dd} ${hh}:${mi} JST`,
+    cacheKey: `${yyyy}${mm}${dd}${hh}${mi}${ss}`
+  };
 }
 
 function stripModuleSyntax(source) {
@@ -82,10 +88,24 @@ function buildBrowserBanner(version, buildTime) {
   ].join('\n');
 }
 
+function updateIndexCacheQuery(indexPath, cacheKey) {
+  if (!existsSync(indexPath)) return false;
+  const html = readFileSync(indexPath, 'utf8');
+  const nextHtml = html.replace(
+    /src="\.\/gn-sticky\.bundle\.js(?:\?v=[^"]*)?"/,
+    `src="./gn-sticky.bundle.js?v=${cacheKey}"`
+  );
+  if (nextHtml !== html) {
+    writeFileSync(indexPath, nextHtml, 'utf8');
+    return true;
+  }
+  return false;
+}
+
 function main() {
   const pkg = JSON.parse(readFileSync(resolve(ROOT_DIR, 'package.json'), 'utf8'));
-  const version = pkg.version || '0.1.1';
-  const buildTime = formatJstBuildTime(new Date());
+  const version = pkg.version || '0.2.0';
+  const { display: buildTime, cacheKey } = formatJstBuildInfo(new Date());
 
   const core = buildCoreBundle(version, buildTime);
 
@@ -96,16 +116,21 @@ function main() {
 
   const userscriptPath = resolve(distDir, 'gn-sticky.user.js');
   const bundlePath = resolve(docsDir, 'gn-sticky.bundle.js');
+  const indexPath = resolve(docsDir, 'index.html');
 
   const userscriptOut = buildUserscriptHeader(version, buildTime) + core;
   const bundleOut = buildBrowserBanner(version, buildTime) + core;
 
   writeFileSync(userscriptPath, userscriptOut, 'utf8');
   writeFileSync(bundlePath, bundleOut, 'utf8');
+  const updatedHtml = updateIndexCacheQuery(indexPath, cacheKey);
 
   console.log(`Built v${version} (${buildTime})`);
   console.log(`  - dist/gn-sticky.user.js (${Buffer.byteLength(userscriptOut, 'utf8')} bytes)`);
   console.log(`  - docs/gn-sticky.bundle.js (${Buffer.byteLength(bundleOut, 'utf8')} bytes)`);
+  console.log(
+    `  - docs/index.html cache query: ${updatedHtml ? `?v=${cacheKey}` : 'unchanged'}`
+  );
 }
 
 main();

@@ -1,5 +1,5 @@
 import { DEFAULT_META, META_KEY, SCHEMA_VERSION } from './constants.js';
-import { deepClone } from './utils.js';
+import { deepClone, noteHasHandwriting } from './utils.js';
 
 const LEGACY_HIGHLIGHT_LABELS = {
   'hl-yellow': '重要',
@@ -73,6 +73,10 @@ export async function loadPageData(urlHash, normUrl) {
   const key = 'gn_page_' + urlHash;
   const saved = await storageGet(key, null);
   if (saved && Array.isArray(saved.annotations)) {
+    // 将来の記事全体ノート予約枠（pageNote: null）を旧データ読み込み時も安全に補完
+    if (!Object.prototype.hasOwnProperty.call(saved, 'pageNote')) {
+      saved.pageNote = null;
+    }
     return saved;
   }
   return {
@@ -80,6 +84,7 @@ export async function loadPageData(urlHash, normUrl) {
     urlHash,
     url: normUrl,
     title: document.title || normUrl,
+    pageNote: null,
     annotations: []
   };
 }
@@ -87,16 +92,17 @@ export async function loadPageData(urlHash, normUrl) {
 export async function savePageAndSyncMeta(state, pageData) {
   const pageKey = 'gn_page_' + pageData.urlHash;
   pageData.title = document.title || pageData.url;
+  if (!Object.prototype.hasOwnProperty.call(pageData, 'pageNote')) {
+    pageData.pageNote = null;
+  }
   await storageSet(pageKey, pageData);
 
   const latestMeta = await loadMeta();
   const count = pageData.annotations.length;
-  if (count === 0) {
+  if (count === 0 && !pageData.pageNote) {
     delete latestMeta.pages[pageData.urlHash];
   } else {
-    const hasHw = pageData.annotations.some(
-      (a) => a.note && a.note.handwriting && a.note.handwriting.strokes.length > 0
-    );
+    const hasHw = pageData.annotations.some((a) => noteHasHandwriting(a.note));
     const prevTags =
       (latestMeta.pages[pageData.urlHash] && latestMeta.pages[pageData.urlHash].tags) || [];
     latestMeta.pages[pageData.urlHash] = {

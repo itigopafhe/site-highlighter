@@ -1,13 +1,14 @@
 import { getHighlightColor } from './state.js';
+import { noteHasHandwriting } from './utils.js';
 
 // =========================================================
-// 記事側軽量一覧モーダル（ヘッダーにバージョン・ビルド時刻を表示）
+// 記事側軽量一覧モーダル（マーカー / 付箋あり / 箇所指定付箋の判別 ＋ バージョン表示）
 // =========================================================
 export function createListModalController({
   state,
   shadow,
   buildInfo,
-  onCreatePageSticky,
+  onStartStickyPlaceMode,
   onJumpToAnnotation
 }) {
   const listModal = document.createElement('div');
@@ -48,17 +49,31 @@ export function createListModalController({
     const controls = document.createElement('div');
     controls.className = 'gn-list-controls';
 
-    const addTextPageBtn = document.createElement('button');
-    addTextPageBtn.className = 'gn-chip-btn active';
-    addTextPageBtn.textContent = '＋テキスト付箋';
-    addTextPageBtn.addEventListener('click', () => onCreatePageSticky('text'));
-    controls.appendChild(addTextPageBtn);
+    const placeBtn = document.createElement('button');
+    placeBtn.className = 'gn-chip-btn active';
+    placeBtn.textContent = '＋付箋を貼る';
+    placeBtn.addEventListener('click', () => {
+      state.isListOpen = false;
+      listModal.classList.remove('open');
+      onStartStickyPlaceMode();
+    });
+    controls.appendChild(placeBtn);
 
-    const addHwPageBtn = document.createElement('button');
-    addHwPageBtn.className = 'gn-chip-btn active';
-    addHwPageBtn.textContent = '＋手書き付箋';
-    addHwPageBtn.addEventListener('click', () => onCreatePageSticky('handwriting'));
-    controls.appendChild(addHwPageBtn);
+    const filters = [
+      { id: 'all', label: 'すべて' },
+      { id: 'sticky', label: '付箋あり' },
+      { id: 'block', label: '箇所指定' }
+    ];
+    for (const f of filters) {
+      const fb = document.createElement('button');
+      fb.className = 'gn-chip-btn' + (state.listFilterType === f.id ? ' active' : '');
+      fb.textContent = f.label;
+      fb.addEventListener('click', () => {
+        state.listFilterType = f.id;
+        renderListModal();
+      });
+      controls.appendChild(fb);
+    }
 
     const hwFilterBtn = document.createElement('button');
     hwFilterBtn.className = 'gn-chip-btn' + (state.listOnlyHw ? ' active' : '');
@@ -75,7 +90,9 @@ export function createListModalController({
     itemsWrap.className = 'gn-list-items';
 
     const filtered = state.pageData.annotations.filter((ann) => {
-      if (state.listOnlyHw && ann.note.handwriting.strokes.length === 0) return false;
+      if (state.listFilterType === 'sticky' && !ann.note) return false;
+      if (state.listFilterType === 'block' && ann.targetType !== 'block') return false;
+      if (state.listOnlyHw && !noteHasHandwriting(ann.note)) return false;
       return true;
     });
 
@@ -85,7 +102,7 @@ export function createListModalController({
       empty.style.color = '#6b7280';
       empty.style.padding = '12px';
       empty.textContent =
-        '注釈はまだありません。ペンで本文をなぞるか、上のボタンから独立付箋を追加できます。';
+        '該当する注釈はありません。本文をマークするか、「＋付箋を貼る」から箇所指定付箋を追加できます。';
       itemsWrap.appendChild(empty);
     }
 
@@ -96,20 +113,37 @@ export function createListModalController({
       const metaRow = document.createElement('div');
       metaRow.className = 'gn-list-item-meta';
 
-      const col = getHighlightColor(state, ann.colorId);
-      const dot = document.createElement('span');
-      dot.style.width = '10px';
-      dot.style.height = '10px';
-      dot.style.borderRadius = '50%';
-      dot.style.backgroundColor = col.hex;
-      dot.style.display = 'inline-block';
-      metaRow.appendChild(dot);
+      if (ann.targetType === 'range' && ann.colorId) {
+        const col = getHighlightColor(state, ann.colorId);
+        const dot = document.createElement('span');
+        dot.style.width = '10px';
+        dot.style.height = '10px';
+        dot.style.borderRadius = '50%';
+        dot.style.backgroundColor = col.hex;
+        dot.style.display = 'inline-block';
+        metaRow.appendChild(dot);
 
-      const typeLbl = document.createElement('span');
-      typeLbl.textContent = ann.targetType === 'page' ? '独立付箋' : col.label;
-      metaRow.appendChild(typeLbl);
+        const pill = document.createElement('span');
+        pill.className = 'gn-type-pill ' + (ann.note ? 'sticky' : 'marker');
+        pill.textContent = ann.note ? '付箋あり' : 'マーカー';
+        metaRow.appendChild(pill);
 
-      if (ann.note.handwriting.strokes.length > 0) {
+        const colLbl = document.createElement('span');
+        colLbl.textContent = col.label;
+        metaRow.appendChild(colLbl);
+      } else if (ann.targetType === 'block') {
+        const pill = document.createElement('span');
+        pill.className = 'gn-type-pill block';
+        pill.textContent = '箇所指定付箋';
+        metaRow.appendChild(pill);
+      } else {
+        const pill = document.createElement('span');
+        pill.className = 'gn-type-pill block';
+        pill.textContent = '付箋';
+        metaRow.appendChild(pill);
+      }
+
+      if (noteHasHandwriting(ann.note)) {
         const hwLbl = document.createElement('span');
         hwLbl.textContent = '[手書きあり]';
         metaRow.appendChild(hwLbl);
@@ -125,10 +159,17 @@ export function createListModalController({
 
       const quote = document.createElement('div');
       quote.className = 'gn-list-item-quote';
-      quote.textContent = ann.anchor ? ann.anchor.exact : '（ページ全体への独立付箋）';
+      if (ann.targetType === 'range' && ann.anchor && ann.anchor.exact) {
+        quote.textContent = ann.anchor.exact;
+      } else if (ann.targetType === 'block' && ann.anchor) {
+        const prefix = ann.anchor.headingText ? '§ ' + ann.anchor.headingText + ' / ' : '';
+        quote.textContent = prefix + (ann.anchor.headText || '（段落）');
+      } else {
+        quote.textContent = '（注釈）';
+      }
       item.appendChild(quote);
 
-      if (ann.note.text.body) {
+      if (ann.note && ann.note.text && ann.note.text.body) {
         const body = document.createElement('div');
         body.className = 'gn-list-item-body';
         body.textContent = ann.note.text.body;

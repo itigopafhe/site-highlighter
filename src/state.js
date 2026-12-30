@@ -14,10 +14,12 @@ export function createAppState() {
     meta: deepClone(DEFAULT_META),
     pageData: null,
     resolvedRanges: new Map(),
+    resolvedBlocks: new Map(),
     unresolvedIds: new Set(),
     activeColorId: 'hl-yellow',
     isBarOpen: false,
     isTraceMode: false,
+    isStickyPlaceMode: false,
     isTracing: false,
     traceStartCaret: null,
     tracePreviewRange: null,
@@ -25,6 +27,12 @@ export function createAppState() {
     // 選択範囲キャッシュ（iOS Safariフォーカス移動対策）
     cachedSelectionRange: null,
     cachedSelectionAt: 0,
+    // ミニポップオーバー状態
+    popoverOpen: false,
+    popoverAnnId: null,
+    popoverOverlapIds: [],
+    popoverAnchorPoint: { x: 0, y: 0 },
+    popoverConfirmDelete: false,
     // 付箋カード状態
     openAnnId: null,
     overlapIds: [],
@@ -33,7 +41,7 @@ export function createAppState() {
     isCardExpanded: false,
     isCardPinned: false,
     cardPos: { x: null, y: null },
-    // 手書き状態（v0.1.1: 初期状態は指描き：可）
+    // 手書き状態（指描き：可を初期値）
     hwTool: 'pen',
     hwColor: '#222222',
     hwWidth: 3,
@@ -45,7 +53,7 @@ export function createAppState() {
     hwIsPointerDown: false,
     // 一覧モーダル状態
     isListOpen: false,
-    listFilterColor: 'all',
+    listFilterType: 'all',
     listOnlyHw: false
   };
 }

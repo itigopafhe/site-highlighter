@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Site Highlighter 実機テストページ</title>
+  <title>Site Highlighter 実機テストページ（v0.2）</title>
   <style>
     :root {
       color-scheme: light;
@@ -20,7 +20,7 @@
     }
     body {
       margin: 0;
-      padding: 20px 16px 120px;
+      padding: 20px 16px 130px;
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Segoe UI", sans-serif;
@@ -71,6 +71,14 @@
     p {
       margin: 0 0 14px;
       font-size: 16px;
+    }
+    ul.article-list {
+      margin: 0 0 16px;
+      padding-left: 22px;
+    }
+    ul.article-list li {
+      margin-bottom: 8px;
+      font-size: 15.5px;
     }
     a {
       color: var(--accent);
@@ -148,11 +156,12 @@
 <body>
   <div class="container">
     <header class="panel">
-      <span class="hero-tag">GitHub Pages 実機テスト環境</span>
+      <span class="hero-tag">GitHub Pages 実機テスト環境（v0.2）</span>
       <h1>GoodNotes風 Webマーカー＆正方形付箋</h1>
       <p class="lead">
-        iPhone / iPad の Safari から <code>docs/gn-sticky.bundle.js</code> を直接読み込んで動作確認を行うためのテスト用ページです。
-        右端の「付箋」ボタンから下部バーを開き、「一覧」ヘッダーでバージョン番号とビルド時刻が最新か確認できます。
+        iPhone / iPad の Safari から <code>docs/gn-sticky.bundle.js</code> を直接読み込んで動作確認を行うテストページです。
+        右端の「ノート」ボタンから3区画ツールバー（マーカー／付箋／一覧）を開き、「一覧」ヘッダーでバージョンとビルド時刻が最新か確認してください。
+        旧バージョンのデータが残っている場合は、最初に下の「localStorage をリセット」を押してから検証を始めると確実です。
       </p>
       <div class="tools-row">
         <button type="button" id="reset-storage-btn" class="btn btn-danger">localStorage をリセット</button>
@@ -162,26 +171,30 @@
     </header>
 
     <section class="panel" aria-label="動作確認チェックリスト">
-      <h2 style="margin-top: 0;">動作確認チェックリスト（v0.1.1）</h2>
-      <div class="checklist-group-title">v0.1.1 優先修正 3項目</div>
+      <h2 style="margin-top: 0;">動作確認チェックリスト（v0.2）</h2>
+      <div class="checklist-group-title">マーカー＆ミニポップオーバー</div>
       <ul class="checklist">
-        <li><label><input type="checkbox" /><span><strong>選択範囲の退避とフォーカス抑止</strong>：本文を長押し選択したあと、下部バーの「選択をマーク」を押してハイライトが確実に作成される（iOS Safari で選択が消えない）</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>手書き面の指描き・ペン自動検知</strong>：手書きタブ初期表示が「指描き：可」になっており、指でそのまま描ける。Apple Pencil で触れた瞬間に「ペン専用」へ自動切替されトーストが出る</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>ペン専用時の案内トースト</strong>：「ペン専用」状態で指で手書きエリアに触れると、切り替え案内トーストが表示される</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>本文色ラベル分離・上端カラー帯・紙色1行</strong>：設定メニューで「本文色」と「紙色・罫線」が区切り線で分かれ、本文色変更で付箋上端の5pxカラー帯が即座に変わる。紙色4ボタンが1行に収まる</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>選択をマーク</strong>：本文を長押し選択し、下部バーの「選択をマーク」でハイライトが作成される（付箋はまだ作られない）</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>ミニポップオーバー</strong>：マーカーをタップすると1行ポップオーバーが画面内に収まって表示され、色変更・「＋付箋」・削除ができる</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>重ね塗り＆個別削除</strong>：長い文を黄でマークし、その一部を赤でマーク後、赤だけ削除しても下の黄が残る</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>削除ガード</strong>：中身を書いた付箋付きマーカーで「削除」を押すと「マーカーのみ削除（箇所指定付箋へ移行）／両方削除」の確認が出る</span></label></li>
       </ul>
-      <div class="checklist-group-title">基本設計原則の確認</div>
+      <div class="checklist-group-title">箇所指定付箋＆バッジ配置</div>
       <ul class="checklist">
-        <li><label><input type="checkbox" /><span><strong>独立レイヤー重なり</strong>：長い文を黄色でマークし、その一部を赤でマーク後、赤だけ削除しても下の黄色が残る</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>テキスト面・手書き面の即時切替</strong>：テキスト編集中に「手書き」タブへ切り替えるとキーボードが閉じ、入力内容が保存確定される</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>リロード後の復元</strong>：ページ再読み込み後もハイライト・テキスト・手書きストロークが復元され、一覧モーダルに最新バージョンとビルド時刻が表示される</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>リンク誤爆抑止</strong>：「付箋を貼る」モードで青いリンクを含む段落をタップしてもページ遷移せず、その段落に箇所指定付箋が貼られる</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>バッジクランプ＆縦ずらし</strong>：同じ段落に複数枚付箋を貼っても右端からはみ出さず、縦に24pxずつずれて全部タップできる</span></label></li>
+      </ul>
+      <div class="checklist-group-title">手書き＆設定メニュー</div>
+      <ul class="checklist">
+        <li><label><input type="checkbox" /><span><strong>手書き面</strong>：初期表示が「指描き：可」で指描きでき、Apple Pencil 検知で自動「ペン専用」切替＋トースト通知が出る</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>設定メニューと上端帯</strong>：マーカー付き付箋は「本文色（色丸）」と上端5px帯が表示され、箇所指定付箋は標準枠線になり紙色4色が1行に収まる</span></label></li>
       </ul>
     </section>
 
     <article class="panel">
       <h2 style="margin-top: 0;">テスト用記事：デジタル読書とWeb注釈の設計</h2>
       <p>
-        スマートフォンやタブレットで長文のWeb記事を読む機会が増える一方で、紙のノートやGoodNotesのように「重要な箇所にマーカーを引き、その場で手書きやテキストの付箋を貼る」体験は、標準ブラウザだけでは十分に満たされていません。
+        スマートフォンやタブレットで長文のWeb記事を読む機会が増える一方で、紙のノートやGoodNotesのように「重要な箇所にマーカーを引き、必要な場所だけ付箋を貼る」体験は、標準ブラウザだけでは十分に満たされていません。
         本ツールは、既存のWebページの本文DOM構造を一切破壊せずに、ハイライトと正方形フローティング付箋を重ねることを目指して設計されています。
       </p>
 
@@ -192,32 +205,34 @@
         そこで本プロジェクトでは <a href="https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API" target="_blank" rel="noopener noreferrer">CSS Custom Highlight API</a> を利用し、DOMを一切変更せずに独立したレイヤーとしてハイライトを描画しています。
       </p>
       <div class="callout">
-        テストのヒント：上の段落全体を「重要（黄）」でマークしたあと、段落内の「CSS Custom Highlight API」という短い語句だけを「最優先（赤）」で重ねてマークし、タップ時の重なり切替チップや個別削除を試してみてください。
+        テストのヒント：上の段落全体を「黄」でマークしたあと、段落内の「CSS Custom Highlight API」だけを「赤」で重ねてマークし、タップ時のミニポップオーバーで重なり切替と個別削除を確認してみてください。
       </div>
 
-      <h3>2. 同じフレーズが複数回出現する文章のテスト</h3>
+      <h3>2. 箇条書きとリンクを含む段落（箇所指定付箋テスト）</h3>
+      <p>
+        「付箋を貼る」モードでは、マーカーを引かなくても段落・見出し・箇条書きに直接付箋を貼ることができます。
+        リンク誤爆抑止の確認として、下の箇条書き内にある青いリンクの上からタップしても外部ページへ飛ばずに付箋が貼れるか確認してください。
+      </p>
+      <ul class="article-list">
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/ShadowRoot" target="_blank" rel="noopener noreferrer">Shadow DOM</a> を使ってホストページのCSSからUIを完全に隔離しています。</li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events" target="_blank" rel="noopener noreferrer">Pointer Events API</a> により、指タッチと Apple Pencil（<code>pointerType === 'pen'</code>）を判別します。</li>
+        <li>同じ段落に複数の付箋バッジが重なる場合、2枚目以降は縦方向へ24pxずつずらして配置されます。</li>
+      </ul>
+
+      <h3>3. 同じフレーズが複数回出現する文章のテスト</h3>
       <p>
         アンカー復元では、選択された文字列そのものだけでなく、前後の文脈（prefix / suffix）とテキストオフセットを組み合わせて最適な位置を特定します。
         たとえば「独立レイヤー構造」というキーワードがこの段落の前半に出てきた場合と、段落の後半に再び「独立レイヤー構造」というキーワードが出てきた場合でも、前後の文脈が異なるため別々の位置として正しく復元されます。
-        また、リンクを含む文章として <a href="https://developer.mozilla.org/en-US/docs/Web/API/ShadowRoot" target="_blank" rel="noopener noreferrer">Shadow DOM</a> や <a href="https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events" target="_blank" rel="noopener noreferrer">Pointer Events API</a> をまたいで選択したときの挙動も確認できます。
       </p>
 
-      <h3>3. テキスト面と手書き面のハイブリッド付箋</h3>
+      <h3>4. テキスト面と手書き面のハイブリッド付箋</h3>
       <p>
-        調べ物をしながらメモを取るとき、URLリンクや検索キーワードはテキストで残したい一方、図解や関係矢印はApple Pencilや指でサッと手書きしたい場面が多くあります。
         正方形フローティング付箋では、カードヘッダーのセグメントボタンから回転アニメーションなしで「テキスト」と「手書き」を即時切り替えられます。
         テキスト面では閲覧状態と編集状態を明示的に分けることで、通常時はリンクのタップや文字コピーを妨げず、編集時のみキーボードとリンク挿入補助バーを表示します。
       </p>
       <p>
         手書き面では 500×500 の仮想座標系を持つSVGキャンバスを採用しており、付箋を標準サイズと拡大サイズで切り替えても描画位置がずれることはありません。
-        iPhoneでは指ですぐにメモを書き始められるよう初期状態で「指描き：可」とし、iPadでApple Pencilが触れた瞬間にはパームリジェクションを優先して自動的に「ペン専用」へ切り替わります。
-      </p>
-
-      <h3>4. リロードと永続化の確認</h3>
-      <p>
-        このテストページでは Userscripts 拡張機能の GM API が存在しないため、スクリプトは自動的にブラウザの <code>localStorage</code> へフォールバックしてデータを保存します。
-        保存キーは将来の管理用サイト連携と互換を保つため、メタデータ目次用の <code>gn_meta_v1</code> と、正規化URLごとの注釈配列を保持する <code>gn_page_&lt;urlHash&gt;</code> に分割されています。
-        いくつかハイライトと付箋を作成したあと、上部の「ページ再読み込み」ボタンを押して、同じ位置に正確に復元されることをご確認ください。
+        いくつかマーカーと箇所指定付箋を作成したあと、上部の「ページ再読み込み」ボタンを押して、同じ位置に正確に復元されることをご確認ください。
       </p>
     </article>
   </div>
@@ -265,6 +280,6 @@
       window.addEventListener('focus', updateStatus);
     })();
   </script>
-  <script src="./gn-sticky.bundle.js"></script>
+  <script src="./gn-sticky.bundle.js?v=20261230205925"></script>
 </body>
 </html>

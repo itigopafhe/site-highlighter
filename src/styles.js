@@ -1,5 +1,5 @@
 // =========================================================
-// Shadow DOM 用スタイル定義
+// Shadow DOM 用スタイル定義（v0.2）
 // =========================================================
 export const UI_STYLES = `
   :where(div, span, button, textarea, input, svg, a, p, label, select) {
@@ -21,31 +21,35 @@ export const UI_STYLES = `
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 22px;
+    min-width: 24px;
     height: 20px;
     padding: 0 5px;
     border-radius: 5px 5px 5px 1px;
     border: 1px solid rgba(0,0,0,0.22);
     box-shadow: 0 2px 5px rgba(0,0,0,0.18);
-    font-size: 11px;
+    font-size: 10.5px;
     font-weight: 700;
     color: #222;
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
+    white-space: nowrap;
+  }
+  .gn-badge.gn-badge-block {
+    border: 1.5px solid #64748b;
   }
   .gn-fab {
     position: fixed;
     right: 12px;
     top: 46%;
     z-index: 2147483100;
-    width: 46px;
-    height: 46px;
+    width: 48px;
+    height: 48px;
     border-radius: 50%;
     border: 1px solid rgba(0,0,0,0.18);
     background: #1f2937;
     color: #fff;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     box-shadow: 0 4px 12px rgba(0,0,0,0.28);
     cursor: pointer;
@@ -60,6 +64,11 @@ export const UI_STYLES = `
     background: #dc2626;
     box-shadow: 0 0 0 4px rgba(220,38,38,0.28);
   }
+  .gn-fab.placing {
+    background: #2563eb;
+    box-shadow: 0 0 0 4px rgba(37,99,235,0.28);
+  }
+  /* 下部ツールバー：マーカー / 付箋 / 一覧 の3区画 */
   .gn-bottom-bar {
     position: fixed;
     left: 50%;
@@ -69,20 +78,37 @@ export const UI_STYLES = `
     display: none;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: center;
     gap: 8px;
-    max-width: calc(100vw - 20px);
-    padding: 8px 12px;
+    max-width: calc(100vw - 16px);
+    padding: 8px 10px;
     border-radius: 14px;
-    background: rgba(24, 24, 27, 0.94);
+    background: rgba(24, 24, 27, 0.95);
     color: #fff;
-    box-shadow: 0 8px 24px rgba(0,0,0,0.32);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.34);
   }
   .gn-bottom-bar.open {
     display: flex;
   }
+  .gn-bar-section {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 6px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.07);
+  }
+  .gn-bar-sec-label {
+    font-size: 10px;
+    font-weight: 700;
+    color: #9ca3af;
+    letter-spacing: 0.02em;
+    user-select: none;
+    -webkit-user-select: none;
+  }
   .gn-color-dot {
-    width: 24px;
-    height: 24px;
+    width: 22px;
+    height: 22px;
     border-radius: 50%;
     border: 2px solid rgba(255,255,255,0.45);
     cursor: pointer;
@@ -97,16 +123,139 @@ export const UI_STYLES = `
     background: rgba(255,255,255,0.12);
     color: #fff;
     border-radius: 8px;
-    padding: 6px 10px;
-    font-size: 12px;
+    padding: 5px 9px;
+    font-size: 11.5px;
     font-weight: 600;
     cursor: pointer;
     user-select: none;
     -webkit-user-select: none;
+    white-space: nowrap;
   }
   .gn-bar-btn.active {
     background: #dc2626;
     border-color: #f87171;
+  }
+  .gn-bar-btn.placing {
+    background: #2563eb;
+    border-color: #60a5fa;
+  }
+  /* マーカータップ時の1行ミニポップオーバー */
+  .gn-popover {
+    position: fixed;
+    z-index: 2147483250;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    max-width: calc(100vw - 16px);
+    padding: 6px 8px;
+    border-radius: 12px;
+    background: rgba(24, 24, 27, 0.96);
+    color: #fff;
+    box-shadow: 0 10px 26px rgba(0,0,0,0.34);
+    border: 1px solid rgba(255,255,255,0.14);
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .gn-popover.open {
+    display: flex;
+  }
+  .gn-pop-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .gn-pop-sep {
+    width: 1px;
+    height: 18px;
+    background: rgba(255,255,255,0.22);
+    flex-shrink: 0;
+  }
+  .gn-pop-overlap {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.4);
+    cursor: pointer;
+    padding: 0;
+  }
+  .gn-pop-overlap.active {
+    border-color: #fff;
+    transform: scale(1.16);
+  }
+  .gn-pop-dot {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid rgba(255,255,255,0.38);
+    cursor: pointer;
+    padding: 0;
+  }
+  .gn-pop-dot.active {
+    border-color: #fff;
+    box-shadow: 0 0 0 2px #3b82f6;
+  }
+  .gn-pop-btn {
+    border: 1px solid rgba(255,255,255,0.26);
+    background: rgba(255,255,255,0.14);
+    color: #fff;
+    border-radius: 7px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .gn-pop-btn.primary {
+    background: #2563eb;
+    border-color: #60a5fa;
+  }
+  .gn-pop-btn.danger {
+    background: rgba(220, 38, 38, 0.25);
+    border-color: #f87171;
+    color: #fecaca;
+  }
+  .gn-pop-warn {
+    font-size: 11px;
+    font-weight: 700;
+    color: #fde68a;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  /* 付箋配置モードバナー */
+  .gn-place-banner {
+    position: fixed;
+    left: 50%;
+    top: 12px;
+    transform: translateX(-50%);
+    z-index: 2147483260;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 12px;
+    border-radius: 999px;
+    background: rgba(37, 99, 235, 0.95);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    box-shadow: 0 6px 18px rgba(37,99,235,0.34);
+    max-width: calc(100vw - 24px);
+  }
+  .gn-place-banner.open {
+    display: flex;
+  }
+  .gn-place-cancel {
+    border: 1px solid rgba(255,255,255,0.45);
+    background: rgba(255,255,255,0.18);
+    color: #fff;
+    border-radius: 999px;
+    padding: 2px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
   }
   /* 正方形フローティング付箋カード */
   .gn-card {
@@ -122,6 +271,9 @@ export const UI_STYLES = `
     box-shadow: 0 12px 32px rgba(0,0,0,0.26);
     overflow: hidden;
     background: #FFFDF0;
+  }
+  .gn-card.no-hl-band {
+    border-top: 1px solid rgba(0,0,0,0.18);
   }
   .gn-card.open {
     display: flex;
@@ -451,7 +603,7 @@ export const UI_STYLES = `
   .gn-list-modal {
     position: fixed;
     right: 12px;
-    bottom: 72px;
+    bottom: 76px;
     z-index: 2147483150;
     display: none;
     flex-direction: column;
@@ -519,10 +671,29 @@ export const UI_STYLES = `
   .gn-list-item-meta {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: 5px;
+    flex-wrap: wrap;
     font-size: 11px;
     color: #6b7280;
     margin-bottom: 4px;
+  }
+  .gn-type-pill {
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-size: 10px;
+    font-weight: 700;
+  }
+  .gn-type-pill.marker {
+    background: #f3f4f6;
+    color: #374151;
+  }
+  .gn-type-pill.sticky {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+  .gn-type-pill.block {
+    background: #ede9fe;
+    color: #6d28d9;
   }
   .gn-list-item-quote {
     font-size: 12px;

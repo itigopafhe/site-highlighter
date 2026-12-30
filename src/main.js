@@ -1,28 +1,29 @@
+import { createAnchorFromRange, createBlockAnchor, findClosestBlockElement } from './anchor.js';
 import { createCardController } from './card-ui.js';
 import { JUMP_KEY, SELECTION_CACHE_TTL_MS } from './constants.js';
 import {
   buildRangeBetweenCarets,
   caretFromPoint,
-  createAnchorFromRange,
   createHighlightRenderer,
   hitTestAnnotations,
   supportsCustomHighlights
 } from './highlight.js';
 import { createListModalController } from './list-modal.js';
+import { createPopoverController } from './popover.js';
 import { createAppState } from './state.js';
 import { loadMeta, loadPageData, savePageAndSyncMeta, storageGet, storageSet } from './storage.js';
 import { UI_STYLES } from './styles.js';
-import { genId } from './utils.js';
+import { createEmptyNote, genId } from './utils.js';
 
 // =========================================================
-// エントリポイント（Shadow DOM構築・選択退避・イベント結線・初期化）
+// エントリポイント（v0.2：マーカー/付箋UI分離・ミニポップオーバー・箇所指定付箋）
 // =========================================================
 function bootstrap() {
   if (window.__gnStickyLoaded) return;
   window.__gnStickyLoaded = true;
 
   const buildInfo = {
-    version: typeof __GN_VERSION__ !== 'undefined' ? __GN_VERSION__ : '0.1.1-dev',
+    version: typeof __GN_VERSION__ !== 'undefined' ? __GN_VERSION__ : '0.2.0-dev',
     buildTime: typeof __GN_BUILD_TIME__ !== 'undefined' ? __GN_BUILD_TIME__ : 'dev'
   };
 
@@ -51,8 +52,24 @@ function bootstrap() {
     toastEl.textContent = msg;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
   }
+
+  // 付箋配置モードバナー
+  const placeBanner = document.createElement('div');
+  placeBanner.className = 'gn-place-banner';
+  const placeBannerText = document.createElement('span');
+  placeBannerText.textContent = '付箋を貼りたい段落をタップ';
+  placeBanner.appendChild(placeBannerText);
+  const placeCancelBtn = document.createElement('button');
+  placeCancelBtn.className = 'gn-place-cancel';
+  placeCancelBtn.textContent = 'キャンセル';
+  placeCancelBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    setStickyPlaceMode(false);
+  });
+  placeBanner.appendChild(placeCancelBtn);
+  shadow.appendChild(placeBanner);
 
   function isEventInsideHost(e) {
     const path = typeof e.composedPath === 'function' ? e.composedPath() : [];
@@ -72,34 +89,76 @@ function bootstrap() {
 
   let cardController = null;
   let listController = null;
+  let popoverController = null;
 
   const highlightRenderer = createHighlightRenderer({
     state,
     badgeLayer,
     onOpenCard: (annId, overlapIds) => {
+      if (popoverController) popoverController.closePopover();
       if (cardController) cardController.openCardForAnnotation(annId, overlapIds);
     }
   });
 
-  function jumpToAnnotationInPage(annId) {
-    const range = state.resolvedRanges.get(annId);
-    if (range) {
-      const rect = range.getBoundingClientRect();
-      window.scrollTo({
-        top: Math.max(0, rect.top + window.scrollY - 120),
-        behavior: 'smooth'
-      });
+  function setStickyPlaceMode(enabled) {
+    state.isStickyPlaceMode = Boolean(enabled);
+    if (state.isStickyPlaceMode) {
+      state.isTraceMode = false;
+      if (popoverController) popoverController.closePopover();
+      showToast('貼りたい段落をタップしてください');
     }
+    fab.classList.toggle('placing', state.isStickyPlaceMode);
+    fab.classList.toggle('tracing', state.isTraceMode);
+    placeBanner.classList.toggle('open', state.isStickyPlaceMode);
+    renderBottomBar();
+  }
+
+  function jumpToAnnotationInPage(annId) {
+    const ann = state.pageData && state.pageData.annotations.find((a) => a.id === annId);
+    if (!ann) return;
+
+    if (ann.targetType === 'range') {
+      const range = state.resolvedRanges.get(annId);
+      if (range) {
+        const rect = range.getBoundingClientRect();
+        window.scrollTo({
+          top: Math.max(0, rect.top + window.scrollY - 120),
+          behavior: 'smooth'
+        });
+        if (!ann.note && popoverController) {
+          setTimeout(() => {
+            const nextRect = range.getBoundingClientRect();
+            popoverController.openPopover(
+              annId,
+              [annId],
+              nextRect.left + nextRect.width / 2,
+              nextRect.top
+            );
+          }, 260);
+          return;
+        }
+      }
+    } else if (ann.targetType === 'block') {
+      const blockEl = state.resolvedBlocks.get(annId);
+      if (blockEl) {
+        const rect = blockEl.getBoundingClientRect();
+        window.scrollTo({
+          top: Math.max(0, rect.top + window.scrollY - 120),
+          behavior: 'smooth'
+        });
+      }
+    }
+
     if (cardController) {
       cardController.openCardForAnnotation(annId, [annId]);
     }
   }
 
-  // フローティング起動ボタン（上下ドラッグ退避対応 ＋ 選択解除抑止）
+  // フローティング起動ボタン（ラベルはツール中立の「ノート」、上下ドラッグ退避対応）
   const fab = document.createElement('button');
   fab.className = 'gn-fab';
-  fab.textContent = '付箋';
-  fab.title = 'GoodNotes風付箋 v' + buildInfo.version;
+  fab.textContent = 'ノート';
+  fab.title = 'GoodNotes風ノート v' + buildInfo.version;
   shadow.appendChild(fab);
 
   let fabDragStartY = 0;
@@ -117,7 +176,7 @@ function bootstrap() {
     const dy = e.clientY - fabDragStartY;
     if (Math.abs(dy) > 6) {
       fabMoved = true;
-      const nextTop = Math.max(12, Math.min(window.innerHeight - 58, fabStartTop + dy));
+      const nextTop = Math.max(12, Math.min(window.innerHeight - 60, fabStartTop + dy));
       fab.style.top = nextTop + 'px';
     }
   });
@@ -131,12 +190,12 @@ function bootstrap() {
     }
   });
 
-  // 画面下部バー
+  // 画面下部バー（マーカー / 付箋 / 一覧 の3区画）
   const bottomBar = document.createElement('div');
   bottomBar.className = 'gn-bottom-bar';
   shadow.appendChild(bottomBar);
 
-  // v0.1.1: selectionchange で有効な Range を複製退避（空選択イベントは無視）
+  // selectionchange で有効な Range を複製退避（空選択イベントは無視）
   document.addEventListener('selectionchange', () => {
     const sel = window.getSelection();
     if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
@@ -183,12 +242,21 @@ function bootstrap() {
   function renderBottomBar() {
     bottomBar.textContent = '';
 
-    // 色パレット
+    // --- 区画1：マーカー ---
+    const markerSec = document.createElement('div');
+    markerSec.className = 'gn-bar-section';
+
+    const markerLbl = document.createElement('span');
+    markerLbl.className = 'gn-bar-sec-label';
+    markerLbl.textContent = 'マーカー';
+    markerSec.appendChild(markerLbl);
+
     for (const col of state.meta.highlightPalette) {
       const dot = document.createElement('button');
       dot.className = 'gn-color-dot' + (state.activeColorId === col.id ? ' active' : '');
       dot.style.backgroundColor = col.hex;
       dot.title = col.label;
+      dot.setAttribute('aria-label', 'マーカー色：' + col.label);
       dot.addEventListener('pointerdown', (e) => e.preventDefault());
       dot.addEventListener('click', () => {
         state.activeColorId = col.id;
@@ -196,23 +264,24 @@ function bootstrap() {
         highlightRenderer.renderHighlightsAndBadges();
         showToast('マーカー色：' + col.label);
       });
-      bottomBar.appendChild(dot);
+      markerSec.appendChild(dot);
     }
 
-    // なぞりモードトグル（主にiPhone指操作用）
     const traceBtn = document.createElement('button');
     traceBtn.className = 'gn-bar-btn' + (state.isTraceMode ? ' active' : '');
     traceBtn.textContent = state.isTraceMode ? 'なぞり中' : '指なぞり';
     traceBtn.addEventListener('pointerdown', (e) => e.preventDefault());
     traceBtn.addEventListener('click', () => {
       state.isTraceMode = !state.isTraceMode;
+      if (state.isTraceMode && state.isStickyPlaceMode) {
+        setStickyPlaceMode(false);
+      }
       fab.classList.toggle('tracing', state.isTraceMode);
       renderBottomBar();
       showToast(state.isTraceMode ? '指なぞりモード ON' : '指なぞりモード OFF');
     });
-    bottomBar.appendChild(traceBtn);
+    markerSec.appendChild(traceBtn);
 
-    // 選択中の文字をマーク（v0.1.1: pointerdown preventDefault ＋ 8秒キャッシュ復元）
     const selBtn = document.createElement('button');
     selBtn.className = 'gn-bar-btn';
     selBtn.textContent = '選択をマーク';
@@ -229,19 +298,43 @@ function bootstrap() {
       clearSelectionCache();
       if (sel) sel.removeAllRanges();
     });
-    bottomBar.appendChild(selBtn);
+    markerSec.appendChild(selBtn);
 
-    // ページ一覧モーダル開閉
+    bottomBar.appendChild(markerSec);
+
+    // --- 区画2：付箋 ---
+    const stickySec = document.createElement('div');
+    stickySec.className = 'gn-bar-section';
+
+    const stickyBtn = document.createElement('button');
+    stickyBtn.className = 'gn-bar-btn' + (state.isStickyPlaceMode ? ' placing' : '');
+    stickyBtn.textContent = state.isStickyPlaceMode ? '貼る位置を選択中' : '付箋を貼る';
+    stickyBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+    stickyBtn.addEventListener('click', () => {
+      setStickyPlaceMode(!state.isStickyPlaceMode);
+    });
+    stickySec.appendChild(stickyBtn);
+
+    bottomBar.appendChild(stickySec);
+
+    // --- 区画3：一覧 ---
+    const listSec = document.createElement('div');
+    listSec.className = 'gn-bar-section';
+
     const listBtn = document.createElement('button');
     listBtn.className = 'gn-bar-btn';
     listBtn.textContent = '一覧(' + (state.pageData ? state.pageData.annotations.length : 0) + ')';
     listBtn.addEventListener('pointerdown', (e) => e.preventDefault());
     listBtn.addEventListener('click', () => {
+      if (popoverController) popoverController.closePopover();
       if (listController) listController.toggleListModal();
     });
-    bottomBar.appendChild(listBtn);
+    listSec.appendChild(listBtn);
+
+    bottomBar.appendChild(listSec);
   }
 
+  // マーカー単体作成（note: null）
   async function createHighlightAnnotation(range) {
     const anchor = createAnchorFromRange(range);
     if (!anchor) return;
@@ -253,14 +346,7 @@ function bootstrap() {
       createdAt: now,
       updatedAt: now,
       anchor,
-      note: {
-        hasContent: false,
-        paperColorId: state.meta.settings.defaultPaperColorId,
-        template: state.meta.settings.defaultPaperTemplate,
-        lastActiveSide: 'text',
-        text: { body: '' },
-        handwriting: { viewBox: [0, 0, 500, 500], strokes: [] }
-      }
+      note: null
     };
     state.pageData.annotations.push(ann);
     await saveCurrentPage();
@@ -270,32 +356,31 @@ function bootstrap() {
     showToast('マーカーを追加しました');
   }
 
-  async function createPageSticky(initialSide) {
+  // 箇所指定付箋の作成（targetType: "block", colorId: null, note あり）
+  async function createBlockSticky(blockEl) {
+    const anchor = createBlockAnchor(blockEl);
+    if (!anchor) return;
     const now = new Date().toISOString();
     const ann = {
       id: genId('ann'),
-      targetType: 'page',
-      colorId: state.activeColorId,
+      targetType: 'block',
+      colorId: null,
       createdAt: now,
       updatedAt: now,
-      anchor: null,
-      note: {
-        hasContent: false,
-        paperColorId: state.meta.settings.defaultPaperColorId,
-        template: state.meta.settings.defaultPaperTemplate,
-        lastActiveSide: initialSide,
-        text: { body: '' },
-        handwriting: { viewBox: [0, 0, 500, 500], strokes: [] }
-      }
+      anchor,
+      note: createEmptyNote(state.meta, 'text')
     };
     state.pageData.annotations.push(ann);
     await saveCurrentPage();
+    setStickyPlaceMode(false);
+    highlightRenderer.renderHighlightsAndBadges();
     renderBottomBar();
     if (state.isListOpen && listController) listController.renderListModal();
-    if (cardController) cardController.openCardForAnnotation(ann.id, [ann.id], initialSide);
+    if (cardController) cardController.openCardForAnnotation(ann.id, [ann.id], 'text');
+    showToast('付箋を貼りました');
   }
 
-  // カード・一覧コントローラ初期化
+  // カード・ポップオーバー・一覧コントローラ初期化
   cardController = createCardController({
     state,
     shadow,
@@ -310,17 +395,115 @@ function bootstrap() {
     showToast
   });
 
+  popoverController = createPopoverController({
+    state,
+    shadow,
+    onChangeColor: async (annId, colorId) => {
+      const ann = state.pageData.annotations.find((a) => a.id === annId);
+      if (!ann) return;
+      ann.colorId = colorId;
+      ann.updatedAt = new Date().toISOString();
+      await saveCurrentPage();
+      highlightRenderer.renderHighlightsAndBadges();
+      if (state.openAnnId === annId) cardController.renderCard();
+      if (state.isListOpen && listController) listController.renderListModal();
+    },
+    onOpenOrCreateSticky: async (annId, overlapIds) => {
+      const ann = state.pageData.annotations.find((a) => a.id === annId);
+      if (!ann) return;
+      if (!ann.note) {
+        ann.note = createEmptyNote(state.meta, 'text');
+        ann.updatedAt = new Date().toISOString();
+        await saveCurrentPage();
+        highlightRenderer.renderStickyBadges();
+        if (state.isListOpen && listController) listController.renderListModal();
+      }
+      cardController.openCardForAnnotation(annId, overlapIds);
+    },
+    onDeleteMarkerOnly: async (annId) => {
+      const ann = state.pageData.annotations.find((a) => a.id === annId);
+      if (!ann) return;
+      const range = state.resolvedRanges.get(annId);
+      const blockEl = range ? findClosestBlockElement(range.startContainer) : null;
+      ann.targetType = 'block';
+      ann.colorId = null;
+      ann.anchor = blockEl
+        ? createBlockAnchor(blockEl)
+        : {
+            blockTag: 'p',
+            headText: (ann.anchor && ann.anchor.exact ? ann.anchor.exact : '').slice(0, 48),
+            tailText: (ann.anchor && ann.anchor.exact ? ann.anchor.exact : '').slice(-24),
+            textOffset: (ann.anchor && ann.anchor.textOffset) || 0,
+            headingText: ''
+          };
+      ann.updatedAt = new Date().toISOString();
+      await saveCurrentPage();
+      popoverController.closePopover();
+      highlightRenderer.renderHighlightsAndBadges();
+      renderBottomBar();
+      if (state.openAnnId === annId) cardController.renderCard();
+      if (state.isListOpen && listController) listController.renderListModal();
+      showToast('マーカーのみ削除し、箇所指定付箋として残しました');
+    },
+    onDeleteAnnotation: async (annId) => {
+      state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== annId);
+      await saveCurrentPage();
+      if (state.openAnnId === annId) {
+        await cardController.closeCard();
+      }
+      const remaining = state.popoverOverlapIds.filter((id) => id !== annId);
+      highlightRenderer.renderHighlightsAndBadges();
+      renderBottomBar();
+      if (state.isListOpen && listController) listController.renderListModal();
+
+      if (remaining.length > 0) {
+        popoverController.openPopover(
+          remaining[0],
+          remaining,
+          state.popoverAnchorPoint.x,
+          state.popoverAnchorPoint.y
+        );
+        showToast('選択レイヤーを削除しました（下の層は保持）');
+      } else {
+        popoverController.closePopover();
+        showToast('マーカーを削除しました');
+      }
+    }
+  });
+
   listController = createListModalController({
     state,
     shadow,
     buildInfo,
-    onCreatePageSticky: createPageSticky,
+    onStartStickyPlaceMode: () => setStickyPlaceMode(true),
     onJumpToAnnotation: jumpToAnnotationInPage
   });
+
+  // 付箋配置モード：キャプチャ段階でリンク遷移を抑止し、段落ブロックを取得して付箋作成
+  document.addEventListener(
+    'click',
+    async (e) => {
+      if (!state.isStickyPlaceMode) return;
+      if (isEventInsideHost(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+
+      const blockEl = findClosestBlockElement(e.target);
+      if (!blockEl) {
+        showToast('本文の段落・見出し・箇条書きをタップしてください');
+        return;
+      }
+      await createBlockSticky(blockEl);
+    },
+    true
+  );
 
   // ペン・指なぞりマーカー＆ハイライトタップ判定
   document.addEventListener('pointerdown', (e) => {
     if (isEventInsideHost(e)) return;
+    if (state.isStickyPlaceMode) return;
+
     const isPenTrigger = e.pointerType === 'pen' && state.meta.settings.penAutoHighlight;
     if (!state.isTraceMode && !isPenTrigger) return;
 
@@ -378,29 +561,46 @@ function bootstrap() {
     }
   });
 
-  // 本文タップ時の重なりヒットテスト
+  // 本文タップ時の重なりヒットテスト → ミニポップオーバー表示
   document.addEventListener('click', (e) => {
     if (state.suppressNextClick) return;
+    if (state.isStickyPlaceMode) return;
     if (isEventInsideHost(e)) return;
+
     if (e.target && e.target.closest && e.target.closest('a, button, input, textarea, select')) {
+      if (state.popoverOpen) popoverController.closePopover();
       return;
     }
 
     const sel = window.getSelection();
-    if (sel && sel.toString().trim().length > 0) return;
+    if (sel && sel.toString().trim().length > 0) {
+      if (state.popoverOpen) popoverController.closePopover();
+      return;
+    }
 
     const hitIds = hitTestAnnotations(state, e.clientX, e.clientY);
-    if (hitIds.length === 0) return;
+    if (hitIds.length === 0) {
+      if (state.popoverOpen) popoverController.closePopover();
+      return;
+    }
 
-    cardController.openCardForAnnotation(hitIds[0], hitIds);
+    popoverController.openPopover(hitIds[0], hitIds, e.clientX, e.clientY);
   });
 
-  // リサイズ時のみ付箋バッジ座標を再計算
+  // リサイズ時のみ付箋バッジ座標を再計算・スクロール時はポップオーバーを閉じる
   let resizeTimer = null;
   window.addEventListener('resize', () => {
+    if (state.popoverOpen && popoverController) popoverController.closePopover();
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => highlightRenderer.renderStickyBadges(), 180);
   });
+  window.addEventListener(
+    'scroll',
+    () => {
+      if (state.popoverOpen && popoverController) popoverController.closePopover();
+    },
+    { passive: true }
+  );
 
   // 初期化
   async function init() {

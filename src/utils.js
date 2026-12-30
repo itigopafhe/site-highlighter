@@ -1,7 +1,7 @@
 import { TRACKING_PARAMS } from './constants.js';
 
 // =========================================================
-// ユーティリティ（URL正規化・ハッシュ・ID・色変換）
+// ユーティリティ（URL正規化・ハッシュ・ID・色変換・ノート生成）
 // =========================================================
 export function normalizeUrl(rawUrl) {
   try {
@@ -46,4 +46,30 @@ export function hexToRgba(hex, alpha) {
 
 export function deepClone(obj) {
   return JSON.parse(JSON.stringify(obj));
+}
+
+export function createEmptyNote(meta, initialSide) {
+  const settings = (meta && meta.settings) || {};
+  return {
+    hasContent: false,
+    paperColorId: settings.defaultPaperColorId || 'paper-cream',
+    template: settings.defaultPaperTemplate || 'grid',
+    lastActiveSide: initialSide || 'text',
+    text: { body: '' },
+    handwriting: { viewBox: [0, 0, 500, 500], strokes: [] }
+  };
+}
+
+export function noteHasText(note) {
+  return Boolean(note && note.text && typeof note.text.body === 'string' && note.text.body.trim().length > 0);
+}
+
+export function noteHasHandwriting(note) {
+  return Boolean(
+    note && note.handwriting && Array.isArray(note.handwriting.strokes) && note.handwriting.strokes.length > 0
+  );
+}
+
+export function noteHasContent(note) {
+  return noteHasText(note) || noteHasHandwriting(note);
 }
