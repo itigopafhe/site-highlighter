@@ -53,6 +53,8 @@
     searchQuery: '',
     searchFilter: 'all',
     allPagesCache: null,
+    lastSearchHits: [],
+    lastSearchCountsByHash: new Map(),
     pendingImportData: null,
     editingAnnId: null,
     confirmDeleteAnnId: null,
@@ -81,6 +83,10 @@
     return normalizeSearchText(query)
       .split(/[\s\u3000]+/)
       .filter(Boolean);
+  }
+
+  function isSearchActive() {
+    return splitSearchTerms(state.searchQuery).length > 0 || state.searchFilter !== 'all';
   }
 
   function noteHasHandwriting(note) {
@@ -565,8 +571,89 @@
   }
 
   // =========================================================
-  // タブ1：ライブラリ描画
+  // タブ1：ライブラリ ＋ 横断検索統合（案A・Apple メモ風）
   // =========================================================
+  async function ensureAllPagesLoaded() {
+    if (state.allPagesCache) return state.allPagesCache;
+    const hashes = Object.keys((state.meta && state.meta.pages) || {});
+    const pages = [];
+    for (const h of hashes) {
+      const pd = await api.getPage(h);
+      if (pd && Array.isArray(pd.annotations)) {
+        pages.push(pd);
+      }
+    }
+    state.allPagesCache = pages;
+    return pages;
+  }
+
+  function renderGlobalFilterControls() {
+    const segHost = document.getElementById('lib-global-filter-seg');
+    const clearBtn = document.getElementById('lib-search-clear');
+    const statusEl = document.getElementById('lib-search-status');
+
+    segHost.textContent = '';
+    segHost.appendChild(
+      createFilterSeg(state.searchFilter, async (nextId) => {
+        state.searchFilter = nextId;
+        state.detailFilter = nextId;
+        await refreshLibrary();
+      })
+    );
+
+    clearBtn.classList.toggle('hidden', state.searchQuery.length === 0);
+
+    if (isSearchActive()) {
+      statusEl.textContent =
+        state.lastSearchHits.length + ' 件ヒット（' + state.lastSearchCountsByHash.size + ' 記事）';
+    } else {
+      statusEl.textContent = '';
+    }
+  }
+
+  async function computeGlobalSearch() {
+    const terms = splitSearchTerms(state.searchQuery);
+    const pages = await ensureAllPagesLoaded();
+    const hits = [];
+    const countsByHash = new Map();
+
+    for (const pd of pages) {
+      const titleText = pd.title || pd.url || pd.urlHash;
+      let countForPage = 0;
+      for (const ann of pd.annotations) {
+        if (!matchesFilter(ann, state.searchFilter)) continue;
+        if (terms.length > 0) {
+          const noteBody = (ann.note && ann.note.text && ann.note.text.body) || '';
+          const excerpt = (ann.anchor && (ann.anchor.exact || ann.anchor.headText)) || '';
+          const heading = (ann.anchor && ann.anchor.headingText) || '';
+          const hay = normalizeSearchText(titleText + ' ' + excerpt + ' ' + heading + ' ' + noteBody);
+          if (!terms.every((t) => hay.includes(t))) continue;
+        }
+        hits.push({ pageData: pd, ann });
+        countForPage++;
+      }
+      if (countForPage > 0) {
+        countsByHash.set(pd.urlHash, countForPage);
+      }
+    }
+
+    state.lastSearchHits = hits;
+    state.lastSearchCountsByHash = countsByHash;
+  }
+
+  async function refreshLibrary() {
+    const searching = isSearchActive();
+    if (searching) {
+      await computeGlobalSearch();
+    } else {
+      state.lastSearchHits = [];
+      state.lastSearchCountsByHash = new Map();
+    }
+    renderGlobalFilterControls();
+    renderLibraryList();
+    renderLibraryDetail();
+  }
+
   function collectAllTags() {
     const pages = (state.meta && state.meta.pages) || {};
     const set = new Set();
@@ -583,8 +670,10 @@
     const chipsEl = document.getElementById('lib-tag-chips');
     const countEl = document.getElementById('lib-count');
     const layoutEl = document.getElementById('library-layout');
+    const searching = isSearchActive();
 
     layoutEl.classList.toggle('has-selection', Boolean(state.selectedUrlHash));
+    layoutEl.classList.toggle('is-searching', searching);
 
     // タグ絞り込みチップ
     chipsEl.textContent = '';
@@ -618,10 +707,15 @@
     if (state.selectedTag) {
       entries = entries.filter(([, p]) => Array.isArray(p.tags) && p.tags.includes(state.selectedTag));
     }
+    if (searching) {
+      entries = entries.filter(([urlHash]) => state.lastSearchCountsByHash.has(urlHash));
+    }
 
     entries.sort((a, b) => {
       if (state.sortBy === 'count') {
-        return (b[1].annotationCount || 0) - (a[1].annotationCount || 0);
+        const ca = searching ? state.lastSearchCountsByHash.get(a[0]) || 0 : a[1].annotationCount || 0;
+        const cb = searching ? state.lastSearchCountsByHash.get(b[0]) || 0 : b[1].annotationCount || 0;
+        return cb - ca;
       }
       return (Date.parse(b[1].updatedAt || '') || 0) - (Date.parse(a[1].updatedAt || '') || 0);
     });
@@ -632,7 +726,9 @@
     if (entries.length === 0) {
       const empty = document.createElement('div');
       empty.className = 'mgr-empty-state';
-      empty.textContent = '保存されている記事はまだありません。';
+      empty.textContent = searching
+        ? '一致する記事はありません。'
+        : '保存されている記事はまだありません。';
       listEl.appendChild(empty);
       return;
     }
@@ -641,7 +737,17 @@
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'mgr-article-card' + (state.selectedUrlHash === urlHash ? ' selected' : '');
-      card.addEventListener('click', () => selectArticle(urlHash));
+      card.addEventListener('click', () => {
+        if (searching && state.selectedUrlHash === urlHash) {
+          // 検索中に選択済み記事を再タップすると全記事ヒット表示へ戻す
+          state.selectedUrlHash = null;
+          state.selectedPage = null;
+          renderLibraryList();
+          renderLibraryDetail();
+        } else {
+          selectArticle(urlHash);
+        }
+      });
 
       const title = document.createElement('div');
       title.className = 'mgr-article-title';
@@ -650,6 +756,13 @@
 
       const meta = document.createElement('div');
       meta.className = 'mgr-article-meta';
+
+      if (searching) {
+        const hitBadge = document.createElement('span');
+        hitBadge.className = 'mgr-hit-badge';
+        hitBadge.textContent = state.lastSearchCountsByHash.get(urlHash) + ' 件ヒット';
+        meta.appendChild(hitBadge);
+      }
 
       const dom = getDomain(entry.url);
       if (dom) {
@@ -701,12 +814,121 @@
     renderLibraryDetail();
   }
 
+  function renderCrossPageSearchPane(contentEl) {
+    const banner = document.createElement('div');
+    banner.className = 'mgr-search-results-banner';
+    const bText = document.createElement('span');
+    bText.textContent =
+      '全記事の検索結果：' +
+      state.lastSearchHits.length +
+      ' 件（' +
+      state.lastSearchCountsByHash.size +
+      ' 記事）';
+    banner.appendChild(bText);
+
+    const resetBtn = document.createElement('button');
+    resetBtn.type = 'button';
+    resetBtn.className = 'mgr-btn sm';
+    resetBtn.textContent = '検索をクリア';
+    resetBtn.addEventListener('click', async () => {
+      state.searchQuery = '';
+      state.searchFilter = 'all';
+      state.detailFilter = 'all';
+      document.getElementById('lib-search-input').value = '';
+      await refreshLibrary();
+    });
+    banner.appendChild(resetBtn);
+    contentEl.appendChild(banner);
+
+    const grid = document.createElement('div');
+    grid.className = 'mgr-ann-grid';
+
+    if (state.lastSearchHits.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'mgr-empty-state';
+      empty.textContent = '一致する注釈は見つかりませんでした。';
+      grid.appendChild(empty);
+      contentEl.appendChild(grid);
+      return;
+    }
+
+    for (const { pageData, ann } of state.lastSearchHits.slice(0, 200)) {
+      const card = document.createElement('article');
+      card.className = 'mgr-ann-card';
+
+      const artLink = document.createElement('button');
+      artLink.type = 'button';
+      artLink.className = 'mgr-search-article-link';
+      artLink.textContent = pageData.title || pageData.url || pageData.urlHash;
+      artLink.addEventListener('click', () => selectArticle(pageData.urlHash));
+      card.appendChild(artLink);
+
+      card.appendChild(createTypePills(ann));
+
+      const body = document.createElement('div');
+      body.className = 'mgr-ann-body';
+      const textCol = document.createElement('div');
+      textCol.className = 'mgr-ann-text-col';
+
+      const excerpt = getAnnotationExcerpt(ann);
+      if (excerpt) {
+        const q = document.createElement('div');
+        q.className = 'mgr-quote';
+        q.textContent = excerpt;
+        textCol.appendChild(q);
+      }
+      if (ann.note && ann.note.text && ann.note.text.body) {
+        const nt = document.createElement('div');
+        nt.className = 'mgr-note-text';
+        nt.textContent = ann.note.text.body;
+        textCol.appendChild(nt);
+      }
+      body.appendChild(textCol);
+
+      if (noteHasHandwriting(ann.note)) {
+        body.appendChild(createHandwritingThumbnail(ann.note));
+      }
+      card.appendChild(body);
+
+      const actions = document.createElement('div');
+      actions.className = 'mgr-ann-actions';
+      const jumpBtn = document.createElement('button');
+      jumpBtn.type = 'button';
+      jumpBtn.className = 'mgr-btn sm primary';
+      jumpBtn.textContent = '元記事の箇所へ飛ぶ';
+      jumpBtn.addEventListener('click', () => jumpToOriginalArticle(pageData.url, pageData.urlHash, ann.id));
+      actions.appendChild(jumpBtn);
+
+      const openArtBtn = document.createElement('button');
+      openArtBtn.type = 'button';
+      openArtBtn.className = 'mgr-btn sm';
+      openArtBtn.textContent = 'この記事で絞り込む';
+      openArtBtn.addEventListener('click', () => selectArticle(pageData.urlHash));
+      actions.appendChild(openArtBtn);
+
+      card.appendChild(actions);
+      grid.appendChild(card);
+    }
+
+    contentEl.appendChild(grid);
+  }
+
   function renderLibraryDetail() {
     const emptyEl = document.getElementById('lib-detail-empty');
     const contentEl = document.getElementById('lib-detail-content');
     const urlHash = state.selectedUrlHash;
     const entry = urlHash && state.meta && state.meta.pages ? state.meta.pages[urlHash] : null;
     const pageData = state.selectedPage;
+    const searching = isSearchActive();
+
+    // 検索中かつ記事未選択 → 右ペイン（モバイルでは一覧領域）に全記事横断の検索結果を表示
+    if (searching && (!urlHash || !entry || !pageData)) {
+      emptyEl.classList.add('hidden');
+      contentEl.classList.remove('hidden');
+      contentEl.textContent = '';
+      renderCrossPageSearchPane(contentEl);
+      return;
+    }
 
     if (!urlHash || !entry || !pageData) {
       emptyEl.classList.remove('hidden');
@@ -719,6 +941,27 @@
     contentEl.classList.remove('hidden');
     contentEl.textContent = '';
 
+    // 検索中に特定記事を選んでいる場合は全記事ヒットへ戻る導線を表示
+    if (searching) {
+      const backBar = document.createElement('div');
+      backBar.className = 'mgr-search-results-banner';
+      const txt = document.createElement('span');
+      txt.textContent = 'この記事内の検索結果を表示中';
+      backBar.appendChild(txt);
+      const showAllBtn = document.createElement('button');
+      showAllBtn.type = 'button';
+      showAllBtn.className = 'mgr-btn sm';
+      showAllBtn.textContent = '全記事の結果（' + state.lastSearchHits.length + '件）を見る';
+      showAllBtn.addEventListener('click', () => {
+        state.selectedUrlHash = null;
+        state.selectedPage = null;
+        renderLibraryList();
+        renderLibraryDetail();
+      });
+      backBar.appendChild(showAllBtn);
+      contentEl.appendChild(backBar);
+    }
+
     // 詳細ヘッダー
     const head = document.createElement('div');
     head.className = 'mgr-detail-head';
@@ -729,7 +972,7 @@
     const backBtn = document.createElement('button');
     backBtn.type = 'button';
     backBtn.className = 'mgr-btn sm mgr-mobile-back';
-    backBtn.textContent = '← 記事一覧';
+    backBtn.textContent = searching ? '← 検索結果' : '← 記事一覧';
     backBtn.addEventListener('click', () => {
       state.selectedUrlHash = null;
       state.selectedPage = null;
@@ -784,8 +1027,7 @@
         state.selectedPage = null;
         state.confirmDeletePage = false;
         state.allPagesCache = null;
-        renderLibraryList();
-        renderLibraryDetail();
+        await refreshLibrary();
         showToast('記事データを削除しました');
       });
       const no = document.createElement('button');
@@ -865,19 +1107,35 @@
     tagEditor.appendChild(addTagBtn);
     head.appendChild(tagEditor);
 
-    // 4択フィルタ
-    head.appendChild(
-      createFilterSeg(state.detailFilter, (nextId) => {
-        state.detailFilter = nextId;
-        renderLibraryDetail();
-      })
-    );
+    // 記事内4択フィルタ（上部グローバル検索と同期しない場合は独立利用可）
+    if (!searching) {
+      head.appendChild(
+        createFilterSeg(state.detailFilter, (nextId) => {
+          state.detailFilter = nextId;
+          renderLibraryDetail();
+        })
+      );
+    }
     contentEl.appendChild(head);
 
     // 注釈カード一覧
     const grid = document.createElement('div');
     grid.className = 'mgr-ann-grid';
-    const filtered = pageData.annotations.filter((ann) => matchesFilter(ann, state.detailFilter));
+    const terms = splitSearchTerms(state.searchQuery);
+    const activeFilter = searching ? state.searchFilter : state.detailFilter;
+    const titleText = pageData.title || pageData.url || urlHash;
+
+    const filtered = pageData.annotations.filter((ann) => {
+      if (!matchesFilter(ann, activeFilter)) return false;
+      if (terms.length > 0) {
+        const noteBody = (ann.note && ann.note.text && ann.note.text.body) || '';
+        const excerpt = (ann.anchor && (ann.anchor.exact || ann.anchor.headText)) || '';
+        const heading = (ann.anchor && ann.anchor.headingText) || '';
+        const hay = normalizeSearchText(titleText + ' ' + excerpt + ' ' + heading + ' ' + noteBody);
+        if (!terms.every((t) => hay.includes(t))) return false;
+      }
+      return true;
+    });
 
     if (filtered.length === 0) {
       const empty = document.createElement('div');
@@ -942,8 +1200,7 @@
         state.meta = res.meta;
         state.editingAnnId = null;
         state.allPagesCache = null;
-        renderLibraryList();
-        renderLibraryDetail();
+        await refreshLibrary();
         showToast('メモを保存しました');
       });
       const cancelBtn = document.createElement('button');
@@ -1028,8 +1285,7 @@
           state.selectedUrlHash = null;
           state.selectedPage = null;
         }
-        renderLibraryList();
-        renderLibraryDetail();
+        await refreshLibrary();
         showToast('注釈を削除しました');
       });
       const no = document.createElement('button');
@@ -1050,125 +1306,7 @@
   }
 
   // =========================================================
-  // タブ2：横断検索
-  // =========================================================
-  async function ensureAllPagesLoaded() {
-    if (state.allPagesCache) return state.allPagesCache;
-    const hashes = Object.keys((state.meta && state.meta.pages) || {});
-    const pages = [];
-    for (const h of hashes) {
-      const pd = await api.getPage(h);
-      if (pd && Array.isArray(pd.annotations)) {
-        pages.push(pd);
-      }
-    }
-    state.allPagesCache = pages;
-    return pages;
-  }
-
-  async function renderSearchResults() {
-    const segHost = document.getElementById('search-filter-seg');
-    const clearBtn = document.getElementById('global-search-clear');
-    const statusEl = document.getElementById('search-status');
-    const resultsEl = document.getElementById('search-results');
-
-    segHost.textContent = '';
-    segHost.appendChild(
-      createFilterSeg(state.searchFilter, (nextId) => {
-        state.searchFilter = nextId;
-        renderSearchResults();
-      })
-    );
-
-    clearBtn.classList.toggle('hidden', state.searchQuery.length === 0);
-
-    const terms = splitSearchTerms(state.searchQuery);
-    const pages = await ensureAllPagesLoaded();
-    const hits = [];
-
-    for (const pd of pages) {
-      const titleText = pd.title || pd.url || pd.urlHash;
-      for (const ann of pd.annotations) {
-        if (!matchesFilter(ann, state.searchFilter)) continue;
-        if (terms.length > 0) {
-          const noteBody = (ann.note && ann.note.text && ann.note.text.body) || '';
-          const excerpt = (ann.anchor && (ann.anchor.exact || ann.anchor.headText)) || '';
-          const heading = (ann.anchor && ann.anchor.headingText) || '';
-          const hay = normalizeSearchText(titleText + ' ' + excerpt + ' ' + heading + ' ' + noteBody);
-          if (!terms.every((t) => hay.includes(t))) continue;
-        }
-        hits.push({ pageData: pd, ann });
-      }
-    }
-
-    statusEl.textContent = hits.length + ' 件ヒット（全 ' + pages.length + ' 記事を走査）';
-    resultsEl.textContent = '';
-
-    if (hits.length === 0) {
-      const empty = document.createElement('div');
-      empty.className = 'mgr-empty-state';
-      empty.textContent = '一致する注釈は見つかりませんでした。';
-      resultsEl.appendChild(empty);
-      return;
-    }
-
-    for (const { pageData, ann } of hits.slice(0, 200)) {
-      const card = document.createElement('article');
-      card.className = 'mgr-ann-card';
-
-      const artLink = document.createElement('button');
-      artLink.type = 'button';
-      artLink.className = 'mgr-search-article-link';
-      artLink.textContent = pageData.title || pageData.url || pageData.urlHash;
-      artLink.addEventListener('click', () => {
-        switchTab('library');
-        selectArticle(pageData.urlHash);
-      });
-      card.appendChild(artLink);
-
-      card.appendChild(createTypePills(ann));
-
-      const excerpt = getAnnotationExcerpt(ann);
-      if (excerpt) {
-        const q = document.createElement('div');
-        q.className = 'mgr-quote';
-        q.textContent = excerpt;
-        card.appendChild(q);
-      }
-
-      if (ann.note && ann.note.text && ann.note.text.body) {
-        const nt = document.createElement('div');
-        nt.className = 'mgr-note-text';
-        nt.textContent = ann.note.text.body;
-        card.appendChild(nt);
-      }
-
-      const actions = document.createElement('div');
-      actions.className = 'mgr-ann-actions';
-      const jumpBtn = document.createElement('button');
-      jumpBtn.type = 'button';
-      jumpBtn.className = 'mgr-btn sm primary';
-      jumpBtn.textContent = '元記事の箇所へ飛ぶ';
-      jumpBtn.addEventListener('click', () => jumpToOriginalArticle(pageData.url, pageData.urlHash, ann.id));
-      actions.appendChild(jumpBtn);
-
-      const detailBtn = document.createElement('button');
-      detailBtn.type = 'button';
-      detailBtn.className = 'mgr-btn sm';
-      detailBtn.textContent = 'ライブラリで開く';
-      detailBtn.addEventListener('click', () => {
-        switchTab('library');
-        selectArticle(pageData.urlHash);
-      });
-      actions.appendChild(detailBtn);
-
-      card.appendChild(actions);
-      resultsEl.appendChild(card);
-    }
-  }
-
-  // =========================================================
-  // タブ3：設定・保全
+  // タブ2：設定・保全
   // =========================================================
   function renderSettings() {
     if (!state.meta) return;
@@ -1300,10 +1438,8 @@
       btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
     });
     document.getElementById('tab-library').classList.toggle('active', tabName === 'library');
-    document.getElementById('tab-search').classList.toggle('active', tabName === 'search');
     document.getElementById('tab-settings').classList.toggle('active', tabName === 'settings');
 
-    if (tabName === 'search') renderSearchResults();
     if (tabName === 'settings') renderSettings();
   }
 
@@ -1317,11 +1453,11 @@
       renderLibraryList();
     });
 
-    const searchInput = document.getElementById('global-search-input');
-    const searchClear = document.getElementById('global-search-clear');
-    searchInput.addEventListener('input', () => {
+    const searchInput = document.getElementById('lib-search-input');
+    const searchClear = document.getElementById('lib-search-clear');
+    searchInput.addEventListener('input', async () => {
       state.searchQuery = searchInput.value;
-      renderSearchResults();
+      await refreshLibrary();
     });
     searchInput.addEventListener('keydown', (e) => {
       if (e.key === 'Enter' && !e.isComposing) {
@@ -1329,10 +1465,10 @@
         searchInput.blur();
       }
     });
-    searchClear.addEventListener('click', () => {
+    searchClear.addEventListener('click', async () => {
       state.searchQuery = '';
       searchInput.value = '';
-      renderSearchResults();
+      await refreshLibrary();
     });
 
     document.getElementById('add-hl-color-btn').addEventListener('click', async () => {
@@ -1457,8 +1593,7 @@
         state.allPagesCache = null;
         state.selectedUrlHash = null;
         state.selectedPage = null;
-        renderLibraryList();
-        renderLibraryDetail();
+        await refreshLibrary();
         renderSettings();
         showToast('マージ完了（' + res.pageCount + ' 記事を処理）');
       } catch (err) {
@@ -1484,8 +1619,7 @@
         state.allPagesCache = null;
         state.selectedUrlHash = null;
         state.selectedPage = null;
-        renderLibraryList();
-        renderLibraryDetail();
+        await refreshLibrary();
         renderSettings();
         showToast('完全上書き完了（' + res.pageCount + ' 記事）');
       } catch (err) {
@@ -1496,8 +1630,7 @@
     document.getElementById('rebuild-meta-btn').addEventListener('click', async () => {
       state.meta = await api.rebuildMeta();
       state.allPagesCache = null;
-      renderLibraryList();
-      renderLibraryDetail();
+      await refreshLibrary();
       showToast('記事一覧を最新の状態に更新しました');
     });
   }
@@ -1520,8 +1653,7 @@
     }
 
     state.meta = await api.getMeta();
-    renderLibraryList();
-    renderLibraryDetail();
+    await refreshLibrary();
     renderSettings();
   }
 

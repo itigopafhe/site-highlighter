@@ -771,3 +771,53 @@ body {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* ライブラリ統合検索バー（案A） */
+.mgr-lib-search-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mgr-lib-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mgr-hit-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.mgr-search-results-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: #1E3A8A;
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+@media (max-width: 767px) {
+  .mgr-library-layout.is-searching:not(.has-selection) .mgr-list-pane {
+    display: none;
+  }
+  .mgr-library-layout.is-searching:not(.has-selection) .mgr-detail-pane {
+    display: block;
+  }
+}

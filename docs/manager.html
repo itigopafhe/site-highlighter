@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="gn-manager-app" content="1" />
   <title>Site Highlighter 管理サイト</title>
-  <link rel="stylesheet" href="./manager.css?v=20261230223231" />
+  <link rel="stylesheet" href="./manager.css?v=20261230223618" />
 </head>
 <body>
   <header class="mgr-header">
@@ -19,7 +19,6 @@
       </div>
       <nav class="mgr-tabs" role="tablist" aria-label="管理メニュー">
         <button type="button" class="mgr-tab active" data-tab="library" role="tab" aria-selected="true">ライブラリ</button>
-        <button type="button" class="mgr-tab" data-tab="search" role="tab" aria-selected="false">横断検索</button>
         <button type="button" class="mgr-tab" data-tab="settings" role="tab" aria-selected="false">設定・保全</button>
       </nav>
     </div>
@@ -30,9 +29,20 @@
   </div>
 
   <main class="mgr-main">
-    <!-- タブ1：ライブラリ -->
+    <!-- タブ1：ライブラリ（横断検索統合・案A） -->
     <section id="tab-library" class="mgr-panel active" role="tabpanel">
-      <div id="library-layout" class="mgr-library-layout">
+      <div class="mgr-card mgr-lib-search-bar">
+        <div class="mgr-search-wrap">
+          <input id="lib-search-input" type="search" class="mgr-search-input" placeholder="全記事のタイトル・抜粋・見出し・メモを検索" aria-label="全記事の注釈を検索" />
+          <button id="lib-search-clear" type="button" class="mgr-search-clear hidden" aria-label="検索語をクリア">×</button>
+        </div>
+        <div class="mgr-lib-search-row">
+          <div id="lib-global-filter-seg" class="mgr-seg"></div>
+          <span id="lib-search-status" class="mgr-muted-sm"></span>
+        </div>
+      </div>
+
+      <div id="library-layout" class="mgr-library-layout" style="margin-top:14px;">
         <aside class="mgr-list-pane">
           <div class="mgr-pane-toolbar">
             <select id="lib-sort" class="mgr-select" aria-label="並び順">
@@ -54,22 +64,7 @@
       </div>
     </section>
 
-    <!-- タブ2：横断検索 -->
-    <section id="tab-search" class="mgr-panel" role="tabpanel">
-      <div class="mgr-card">
-        <div class="mgr-search-wrap">
-          <input id="global-search-input" type="search" class="mgr-search-input" placeholder="全記事のタイトル・抜粋・見出し・メモを検索" aria-label="全記事の注釈を検索" />
-          <button id="global-search-clear" type="button" class="mgr-search-clear hidden" aria-label="検索語をクリア">×</button>
-        </div>
-        <div id="search-filter-seg" class="mgr-seg" style="margin-top:10px;"></div>
-        <div class="mgr-search-meta">
-          <span id="search-status" class="mgr-muted-sm">検索語またはフィルタを選択すると全記事を横断検索します</span>
-        </div>
-      </div>
-      <div id="search-results" class="mgr-ann-grid" style="margin-top:14px;"></div>
-    </section>
-
-    <!-- タブ3：設定・保全 -->
+    <!-- タブ2：設定・保全 -->
     <section id="tab-settings" class="mgr-panel" role="tabpanel">
       <div class="mgr-settings-grid">
         <div class="mgr-card">
@@ -144,6 +139,6 @@
 
   <div id="mgr-toast" class="mgr-toast" role="status" aria-live="polite"></div>
 
-  <script src="./manager.js?v=20261230223231"></script>
+  <script src="./manager.js?v=20261230223618"></script>
 </body>
 </html>
