@@ -567,6 +567,89 @@
     return thumb;
   }
 
+  function parseNoteLinkTarget(rawTarget) {
+    const clean = String(rawTarget || '').trim();
+    const slashIdx = clean.indexOf('/');
+    if (slashIdx > 0) {
+      return {
+        urlHash: clean.slice(0, slashIdx),
+        annId: clean.slice(slashIdx + 1)
+      };
+    }
+    return { urlHash: null, annId: clean };
+  }
+
+  function renderSafeNoteText(container, bodyText, pageData) {
+    container.textContent = '';
+    if (!bodyText) return;
+    const tokenRegex = /(\[\[note:([^|\]]+)\|([^\]]+)\]\]|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
+    let lastIndex = 0;
+    let match = tokenRegex.exec(bodyText);
+
+    while (match !== null) {
+      if (match.index > lastIndex) {
+        container.appendChild(document.createTextNode(bodyText.slice(lastIndex, match.index)));
+      }
+      if (match[2] && match[3]) {
+        const parsed = parseNoteLinkTarget(match[2]);
+        const label = match[3];
+        const isCrossPage = Boolean(parsed.urlHash && parsed.urlHash !== pageData.urlHash);
+        const targetExists = isCrossPage
+          ? Boolean(state.meta && state.meta.pages && state.meta.pages[parsed.urlHash])
+          : Boolean(pageData.annotations && pageData.annotations.some((a) => a.id === parsed.annId));
+
+        const a = document.createElement('a');
+        a.className = 'mgr-int-link' + (!targetExists ? ' broken' : '');
+        a.href = '#';
+        a.textContent = (isCrossPage ? '⇄ ' : '↗ ') + label;
+        a.addEventListener('click', async (e) => {
+          e.preventDefault();
+          if (isCrossPage) {
+            if (!state.meta || !state.meta.pages || !state.meta.pages[parsed.urlHash]) {
+              showToast('リンク先の記事が見つかりません');
+              return;
+            }
+            await selectArticle(parsed.urlHash);
+            return;
+          }
+          if (!targetExists) {
+            showToast('リンク先のメモは削除されています');
+            return;
+          }
+          if (state.selectedUrlHash !== pageData.urlHash) {
+            await selectArticle(pageData.urlHash);
+          }
+          const targetEl = document.querySelector('[data-ann-id="' + parsed.annId + '"]');
+          if (targetEl) {
+            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            targetEl.classList.add('mgr-ann-highlight');
+            setTimeout(() => targetEl.classList.remove('mgr-ann-highlight'), 1400);
+          }
+        });
+        container.appendChild(a);
+      } else if (match[4] && match[5]) {
+        const safeHref = safeHttpUrl(match[5]);
+        if (safeHref) {
+          const a = document.createElement('a');
+          a.className = 'mgr-ext-link';
+          a.textContent = match[4];
+          a.href = safeHref;
+          a.target = '_blank';
+          a.rel = 'noopener noreferrer';
+          container.appendChild(a);
+        } else {
+          container.appendChild(document.createTextNode(match[0]));
+        }
+      }
+      lastIndex = tokenRegex.lastIndex;
+      match = tokenRegex.exec(bodyText);
+    }
+
+    if (lastIndex < bodyText.length) {
+      container.appendChild(document.createTextNode(bodyText.slice(lastIndex)));
+    }
+  }
+
   function getAnnotationExcerpt(ann) {
     if (ann.targetType === 'range' && ann.anchor && ann.anchor.exact) {
       return ann.anchor.exact;
@@ -899,7 +982,7 @@
       if (ann.note && ann.note.text && ann.note.text.body) {
         const nt = document.createElement('div');
         nt.className = 'mgr-note-text';
-        nt.textContent = ann.note.text.body;
+        renderSafeNoteText(nt, ann.note.text.body, pageData);
         textCol.appendChild(nt);
       }
       body.appendChild(textCol);
@@ -1174,6 +1257,7 @@
   function buildLibraryAnnotationCard(pageData, ann) {
     const card = document.createElement('article');
     card.className = 'mgr-ann-card';
+    card.dataset.annId = ann.id;
     card.appendChild(createTypePills(ann));
 
     const body = document.createElement('div');
@@ -1236,7 +1320,7 @@
     } else if (ann.note && ann.note.text && ann.note.text.body) {
       const nt = document.createElement('div');
       nt.className = 'mgr-note-text';
-      nt.textContent = ann.note.text.body;
+      renderSafeNoteText(nt, ann.note.text.body, pageData);
       textCol.appendChild(nt);
     }
 

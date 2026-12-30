@@ -18,6 +18,29 @@ export function splitSearchTerms(query) {
     .filter(Boolean);
 }
 
+function matchesSingleListFilter(ann, filterId) {
+  if (filterId === 'marker') return ann.targetType === 'range' && Boolean(ann.colorId);
+  if (filterId === 'sticky') return Boolean(ann.note);
+  if (filterId === 'handwriting') return noteHasHandwriting(ann.note);
+  return true;
+}
+
+export function matchesListFilters(ann, filterIds) {
+  if (!Array.isArray(filterIds) || filterIds.length === 0) return true;
+  return filterIds.some((id) => matchesSingleListFilter(ann, id));
+}
+
+function toggleListFilter(currentIds, clickedId) {
+  if (clickedId === 'all') return [];
+  const next = new Set(Array.isArray(currentIds) ? currentIds : []);
+  if (next.has(clickedId)) {
+    next.delete(clickedId);
+  } else {
+    next.add(clickedId);
+  }
+  return Array.from(next);
+}
+
 export function matchesAnnotationSearch(ann, terms) {
   if (!terms || terms.length === 0) return true;
   const noteBody = (ann && ann.note && ann.note.text && ann.note.text.body) || '';
@@ -120,7 +143,7 @@ export function createListModalController({
   searchWrap.appendChild(clearSearchBtn);
   controls.appendChild(searchWrap);
 
-  // 排他4択フィルタ（1行セグメント配置）
+  // 4択フィルタ（1行セグメント配置・OR複数選択対応）
   const filterSeg = document.createElement('div');
   filterSeg.className = 'gn-list-filter-seg';
   const filterBtns = new Map();
@@ -131,7 +154,7 @@ export function createListModalController({
     fb.className = 'gn-list-filter-btn';
     fb.textContent = f.label;
     fb.addEventListener('click', () => {
-      state.listFilterType = f.id;
+      state.listFilterTypes = toggleListFilter(state.listFilterTypes, f.id);
       renderListResults();
     });
     filterSeg.appendChild(fb);
@@ -157,21 +180,16 @@ export function createListModalController({
     clearSearchBtn.classList.toggle('show', query.length > 0);
     buildMeta.textContent = 'v' + buildInfo.version + ' · ' + buildInfo.buildTime;
 
+    const selectedFilters = Array.isArray(state.listFilterTypes) ? state.listFilterTypes : [];
     for (const [id, btn] of filterBtns.entries()) {
-      const isActive = state.listFilterType === id;
+      const isActive = id === 'all' ? selectedFilters.length === 0 : selectedFilters.includes(id);
       btn.classList.toggle('active', isActive);
       btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
     }
 
     const totalCount = state.pageData.annotations.length;
     const filtered = state.pageData.annotations.filter((ann) => {
-      if (state.listFilterType === 'marker') {
-        if (!(ann.targetType === 'range' && Boolean(ann.colorId))) return false;
-      } else if (state.listFilterType === 'sticky') {
-        if (!ann.note) return false;
-      } else if (state.listFilterType === 'handwriting') {
-        if (!noteHasHandwriting(ann.note)) return false;
-      }
+      if (!matchesListFilters(ann, selectedFilters)) return false;
       return matchesAnnotationSearch(ann, terms);
     });
 

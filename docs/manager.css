@@ -828,3 +828,30 @@ body {
     display: block;
   }
 }
+
+/* メモ本文リンク・ジャンプ強調 */
+.mgr-ext-link {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.mgr-int-link {
+  display: inline-block;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(37, 99, 235, 0.12);
+  color: #1D4ED8;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.mgr-int-link.broken {
+  background: #F1F5F9;
+  color: #94A3B8;
+  text-decoration: line-through;
+}
+
+.mgr-ann-highlight {
+  box-shadow: 0 0 0 2px var(--accent);
+  transition: box-shadow 0.25s ease;
+}

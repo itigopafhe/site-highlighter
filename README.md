@@ -22,14 +22,14 @@ GoodNotes風の独立レイヤー Web マーカー＆正方形フローティン
 │   ├── handwriting.js        # 500x500 SVG 手書きパッド・ペン自動検知
 │   ├── popover.js            # マーカータップ時の1行ミニポップオーバー・削除ガード
 │   ├── card-ui.js            # 正方形フローティング付箋カードUI
-│   ├── list-modal.js         # 一覧モーダル（キーワード検索・4択フィルタ・管理サイト導線）
+│   ├── list-modal.js         # 一覧モーダル（キーワード検索・OR複数選択フィルタ・管理サイト導線）
 │   └── main.js               # エントリポイント・3区画バー・付箋配置モード
 ├── dist/
 │   └── gn-sticky.user.js     # Userscripts 拡張機能用の単一ファイル（自動生成）
 └── docs/
     ├── SPEC.md               # 仕様書（v0.2 ＋ フェーズ2統合版）
     ├── index.html            # GitHub Pages 実機テスト用ページ（?v=クエリ自動更新）
-    ├── manager.html          # 管理用サイト（ライブラリ / 横断検索 / 設定・保全）
+    ├── manager.html          # 管理用サイト（ライブラリ［横断検索統合］ / 設定・保全）
     ├── manager.css           # 管理用サイト用スタイル
     ├── manager.js            # 管理用サイト用ロジック（ブリッジ接続＋localStorageフォールバック）
     └── gn-sticky.bundle.js   # テスト用HTMLから読み込むバンドル（自動生成）

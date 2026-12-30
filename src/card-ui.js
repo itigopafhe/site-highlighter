@@ -47,7 +47,7 @@ export function createCardController({
   let isDeleteBarOpen = false;
   let savedSelection = { start: 0, end: 0, text: '' };
   let activePanelMode = null; // null | 'url' | 'note'
-  let pickerFilterType = 'all';
+  let pickerFilterTypes = [];
   let pickerSelectedAnnId = null;
 
   const card = document.createElement('div');
@@ -382,16 +382,25 @@ export function createCardController({
     const body = document.createElement('div');
     body.className = 'gn-panel-body';
 
-    // 一覧モーダルと同じ4択排他フィルタ
+    // 一覧モーダルと同じ4択フィルタ（OR複数選択対応）
     const filterSeg = document.createElement('div');
     filterSeg.className = 'gn-list-filter-seg';
     for (const f of LINK_PICKER_FILTERS) {
+      const isAct = f.id === 'all' ? pickerFilterTypes.length === 0 : pickerFilterTypes.includes(f.id);
       const fb = document.createElement('button');
       fb.type = 'button';
-      fb.className = 'gn-list-filter-btn' + (pickerFilterType === f.id ? ' active' : '');
+      fb.className = 'gn-list-filter-btn' + (isAct ? ' active' : '');
       fb.textContent = f.label;
+      fb.setAttribute('aria-pressed', isAct ? 'true' : 'false');
       fb.addEventListener('click', () => {
-        pickerFilterType = f.id;
+        if (f.id === 'all') {
+          pickerFilterTypes = [];
+        } else {
+          const next = new Set(pickerFilterTypes);
+          if (next.has(f.id)) next.delete(f.id);
+          else next.add(f.id);
+          pickerFilterTypes = Array.from(next);
+        }
         renderNoteLinkPickerPanel();
       });
       filterSeg.appendChild(fb);
@@ -416,10 +425,13 @@ export function createCardController({
 
     const others = (state.pageData ? state.pageData.annotations : []).filter((ann) => {
       if (ann.id === state.openAnnId) return false;
-      if (pickerFilterType === 'marker') return ann.targetType === 'range' && Boolean(ann.colorId);
-      if (pickerFilterType === 'sticky') return Boolean(ann.note);
-      if (pickerFilterType === 'handwriting') return noteHasHandwriting(ann.note);
-      return true;
+      if (pickerFilterTypes.length === 0) return true;
+      return pickerFilterTypes.some((id) => {
+        if (id === 'marker') return ann.targetType === 'range' && Boolean(ann.colorId);
+        if (id === 'sticky') return Boolean(ann.note);
+        if (id === 'handwriting') return noteHasHandwriting(ann.note);
+        return true;
+      });
     });
 
     if (others.length === 0) {
@@ -551,7 +563,7 @@ export function createCardController({
     if (mode === 'url') {
       renderUrlInsertPanel();
     } else if (mode === 'note') {
-      pickerFilterType = 'all';
+      pickerFilterTypes = [];
       pickerSelectedAnnId = null;
       renderNoteLinkPickerPanel();
     }
