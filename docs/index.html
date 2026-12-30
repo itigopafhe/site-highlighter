@@ -193,6 +193,165 @@
       font-size: 13.5px;
       color: var(--muted);
     }
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-top: 8px;
+    }
+    .showcase-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: #FAFAF9;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .showcase-caption {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      text-align: center;
+    }
+    .mock-frame {
+      height: 184px;
+      border-radius: 9px;
+      border: 1px solid #E5E7EB;
+      background: #FFFFFF;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+      overflow: hidden;
+      position: relative;
+    }
+    .mock-article-line {
+      font-size: 12.5px;
+      line-height: 1.7;
+      color: #374151;
+    }
+    .mock-hl-yellow {
+      background: rgba(255, 230, 0, 0.45);
+      border-radius: 2px;
+      padding: 1px 2px;
+    }
+    .mock-hl-red {
+      background: rgba(255, 77, 79, 0.28);
+      border-radius: 2px;
+      padding: 1px 2px;
+    }
+    .mock-popover {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      align-self: center;
+      background: rgba(17, 24, 39, 0.92);
+      color: #fff;
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.2);
+    }
+    .mock-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .mock-sticky {
+      height: 100%;
+      border-radius: 9px;
+      border: 1px solid #E2D5A6;
+      border-top: 4px solid #FFE600;
+      background-color: #FFF9D6;
+      background-image: linear-gradient(#EFE5BD 1px, transparent 1px), linear-gradient(90deg, #EFE5BD 1px, transparent 1px);
+      background-size: 14px 14px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .mock-sticky.plain-top {
+      border-top: 1px solid #E2D5A6;
+    }
+    .mock-sticky-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 5px 7px;
+      background: rgba(255, 255, 255, 0.68);
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+      font-size: 10px;
+    }
+    .mock-seg {
+      display: inline-flex;
+      background: rgba(0, 0, 0, 0.08);
+      border-radius: 5px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .mock-seg span {
+      padding: 1px 6px;
+      border-radius: 4px;
+      font-weight: 700;
+      color: #4B5563;
+    }
+    .mock-seg span.active {
+      background: #fff;
+      color: #111827;
+    }
+    .mock-sticky-body {
+      flex: 1;
+      padding: 9px 10px;
+      font-size: 12px;
+      line-height: 1.55;
+      color: #1F2937;
+      position: relative;
+    }
+    .mock-link-chip {
+      display: inline-block;
+      margin-top: 4px;
+      padding: 0 5px;
+      border-radius: 4px;
+      background: rgba(37, 99, 235, 0.14);
+      color: #1D4ED8;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .mock-edit-pill {
+      position: absolute;
+      right: 8px;
+      bottom: 7px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #374151;
+    }
+    .mock-hw-foot {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 4px 6px;
+      background: rgba(255, 255, 255, 0.72);
+      border-top: 1px solid rgba(0, 0, 0, 0.08);
+      font-size: 10px;
+      font-weight: 700;
+      color: #374151;
+    }
+    .mock-hw-foot span {
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+    .mock-hw-foot span.active {
+      background: #2563EB;
+      color: #fff;
+    }
     .steps {
       margin: 0;
       padding-left: 20px;
@@ -281,18 +440,71 @@
 
     <section class="panel">
       <h2>できること</h2>
-      <div class="feature-grid">
-        <div class="feature-box">
-          <strong>文にマーカー、段落に付箋</strong>
-          <p>気になった文に色を引けます。段落に直接付箋を貼ることもできます。</p>
+      <div class="showcase-grid">
+        <div class="showcase-card">
+          <div class="mock-frame" aria-hidden="true">
+            <div class="mock-article-line">
+              読んでいる記事の中で、<span class="mock-hl-yellow">あとで読み返したい大事な一文</span>に色を引いたり、<span class="mock-hl-red">特に気になった語句</span>を目立たせたりできます。
+            </div>
+            <div class="mock-popover">
+              <span class="mock-dot" style="background:#FFE600;box-shadow:0 0 0 1.5px #fff;"></span>
+              <span class="mock-dot" style="background:#FF4D4F;"></span>
+              <span class="mock-dot" style="background:#2F9BFF;"></span>
+              <span class="mock-dot" style="background:#2EC971;"></span>
+              <span style="padding-left:4px;border-left:1px solid rgba(255,255,255,0.3);">＋付箋</span>
+            </div>
+          </div>
+          <div class="showcase-caption">文にマーカー</div>
         </div>
-        <div class="feature-box">
-          <strong>テキストも手書きも同じ付箋に</strong>
-          <p>1枚の付箋に、文章メモと手書きメモの両方を残せます。Apple Pencil を使うと、自動でペン入力に切り替わります。</p>
+
+        <div class="showcase-card">
+          <div class="mock-frame" style="padding:10px;background:#F3F4F6;" aria-hidden="true">
+            <div class="mock-sticky">
+              <div class="mock-sticky-head">
+                <div class="mock-seg">
+                  <span class="active">テキスト</span>
+                  <span>手書き</span>
+                </div>
+                <span style="color:#6B7280;font-weight:700;">⋯ ×</span>
+              </div>
+              <div class="mock-sticky-body">
+                ここの考え方、メモにまとめておく。<br />
+                <span class="mock-link-chip">↗ 関連する段落</span>
+                <span class="mock-edit-pill">編集</span>
+              </div>
+            </div>
+          </div>
+          <div class="showcase-caption">テキストの付箋</div>
         </div>
-        <div class="feature-box">
-          <strong>あとから検索・バックアップ</strong>
-          <p><a href="./manager.html">メモの一覧・整理ページ</a>から、保存した記事やメモをまとめて検索・タグ整理でき、バックアップファイルとして書き出せます。</p>
+
+        <div class="showcase-card">
+          <div class="mock-frame" style="padding:10px;background:#F3F4F6;" aria-hidden="true">
+            <div class="mock-sticky plain-top">
+              <div class="mock-sticky-head">
+                <div class="mock-seg">
+                  <span>テキスト</span>
+                  <span class="active">手書き</span>
+                </div>
+                <span style="color:#6B7280;font-weight:700;">⋯ ×</span>
+              </div>
+              <div class="mock-sticky-body" style="padding:4px 6px;">
+                <svg viewBox="0 0 220 96" width="100%" height="100%" style="display:block;">
+                  <path d="M18,52 L88,48 L96,54 L86,58" fill="none" stroke="#FFEB3B" stroke-width="11" stroke-linecap="round" stroke-opacity="0.55" />
+                  <path d="M22,50 C34,26 48,66 60,42 C72,24 78,60 94,46" fill="none" stroke="#1E293B" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" />
+                  <path d="M112,32 L182,32 L182,66 L112,66 Z" fill="none" stroke="#2563EB" stroke-width="2.4" stroke-linejoin="round" />
+                  <path d="M126,48 L168,48" fill="none" stroke="#2563EB" stroke-width="2.2" stroke-linecap="round" />
+                  <path d="M98,48 L109,48 M104,43 L110,48 L104,53" fill="none" stroke="#DC2626" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+                </svg>
+              </div>
+              <div class="mock-hw-foot">
+                <span class="active">ペン</span>
+                <span>蛍光</span>
+                <span>消しゴム</span>
+                <span>戻す</span>
+              </div>
+            </div>
+          </div>
+          <div class="showcase-caption">手書きメモ</div>
         </div>
       </div>
     </section>
@@ -411,6 +623,6 @@
       window.addEventListener('focus', updateStatus);
     })();
   </script>
-  <script src="./gn-sticky.bundle.js?v=20261231010759"></script>
+  <script src="./gn-sticky.bundle.js?v=20261231011117"></script>
 </body>
 </html>
