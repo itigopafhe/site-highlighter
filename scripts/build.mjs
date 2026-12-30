@@ -138,6 +138,7 @@ function main() {
   mkdirSync(docsDir, { recursive: true });
 
   const userscriptPath = resolve(distDir, 'gn-sticky.user.js');
+  const docsUserscriptPath = resolve(docsDir, 'gn-sticky.user.js');
   const bundlePath = resolve(docsDir, 'gn-sticky.bundle.js');
   const indexPath = resolve(docsDir, 'index.html');
   const managerPath = resolve(docsDir, 'manager.html');
@@ -146,12 +147,14 @@ function main() {
   const bundleOut = buildBrowserBanner(version, buildTime) + core;
 
   writeFileSync(userscriptPath, userscriptOut, 'utf8');
+  writeFileSync(docsUserscriptPath, userscriptOut, 'utf8');
   writeFileSync(bundlePath, bundleOut, 'utf8');
   const updatedHtml = updateIndexCacheQuery(indexPath, cacheKey);
   const updatedManagerHtml = updateManagerCacheQuery(managerPath, cacheKey);
 
   console.log(`Built v${version} (${buildTime})`);
   console.log(`  - dist/gn-sticky.user.js (${Buffer.byteLength(userscriptOut, 'utf8')} bytes)`);
+  console.log(`  - docs/gn-sticky.user.js (${Buffer.byteLength(userscriptOut, 'utf8')} bytes)`);
   console.log(`  - docs/gn-sticky.bundle.js (${Buffer.byteLength(bundleOut, 'utf8')} bytes)`);
   console.log(
     `  - docs/index.html cache query: ${updatedHtml ? `?v=${cacheKey}` : 'unchanged'}`

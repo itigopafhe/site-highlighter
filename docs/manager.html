@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="gn-manager-app" content="1" />
   <title>Site Highlighter 管理サイト</title>
-  <link rel="stylesheet" href="./manager.css?v=20261230232320" />
+  <link rel="stylesheet" href="./manager.css?v=20261230232524" />
 </head>
 <body>
   <header class="mgr-header">
@@ -25,7 +25,7 @@
   </header>
 
   <div id="offline-banner" class="mgr-banner hidden" role="status">
-    <strong>Userscript未接続：</strong>現在は同一オリジンの <code>localStorage（__gn_*）</code> を読み書きしています。一般サイトの注釈を管理する場合は、Safari の Userscripts 拡張機能を有効にしてから再読み込みしてください。
+    <strong>Userscript未接続：</strong>現在は同一オリジンの <code>localStorage（__gn_*）</code> を読み書きしています。一般サイトの注釈を管理する場合は、<a href="./gn-sticky.user.js" download="gn-sticky.user.js" style="color:#92400e;font-weight:700;">Userscript をダウンロード</a>して Safari の Userscripts 拡張機能で有効にしてから再読み込みしてください。
   </div>
 
   <main class="mgr-main">
@@ -101,6 +101,9 @@
 
         <div class="mgr-card mgr-card-wide">
           <h2 class="mgr-section-title">バックアップ・復元・メンテナンス</h2>
+          <div class="mgr-inline-actions" style="margin-bottom:12px;">
+            <a href="./gn-sticky.user.js" download="gn-sticky.user.js" class="mgr-btn primary">Userscript をダウンロード（gn-sticky.user.js）</a>
+          </div>
           <div class="mgr-backup-row">
             <div class="mgr-backup-box">
               <h3>JSON エクスポート</h3>
@@ -189,6 +192,6 @@
 
   <div id="mgr-toast" class="mgr-toast" role="status" aria-live="polite"></div>
 
-  <script src="./manager.js?v=20261230232320"></script>
+  <script src="./manager.js?v=20261230232524"></script>
 </body>
 </html>
