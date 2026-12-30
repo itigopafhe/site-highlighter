@@ -791,9 +791,54 @@ export const UI_STYLES = `
     letter-spacing: 0.01em;
   }
   .gn-list-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
     padding: 8px 10px;
     border-bottom: 1px solid #e5e7eb;
     background: #fff;
+  }
+  .gn-list-search-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+  .gn-list-search-input {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 6px 32px 6px 10px;
+    font-size: 16px;
+    line-height: 1.35;
+    color: #0f172a;
+    background: #f8fafc;
+    outline: none;
+  }
+  .gn-list-search-input:focus {
+    background: #fff;
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+  }
+  .gn-list-search-clear {
+    position: absolute;
+    right: 6px;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    border-radius: 50%;
+    background: #cbd5e1;
+    color: #1e293b;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+  }
+  .gn-list-search-clear.show {
+    display: inline-flex;
   }
   .gn-list-filter-seg {
     display: grid;

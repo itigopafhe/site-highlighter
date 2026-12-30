@@ -8,8 +8,27 @@ const LIST_FILTERS = [
   { id: 'handwriting', label: '手書き' }
 ];
 
+export function normalizeSearchText(text) {
+  return String(text || '').normalize('NFKC').toLowerCase();
+}
+
+export function splitSearchTerms(query) {
+  return normalizeSearchText(query)
+    .split(/[\s\u3000]+/)
+    .filter(Boolean);
+}
+
+export function matchesAnnotationSearch(ann, terms) {
+  if (!terms || terms.length === 0) return true;
+  const noteBody = (ann && ann.note && ann.note.text && ann.note.text.body) || '';
+  const anchorExact = (ann && ann.anchor && (ann.anchor.exact || ann.anchor.headText)) || '';
+  const headingText = (ann && ann.anchor && ann.anchor.headingText) || '';
+  const haystack = normalizeSearchText(noteBody + ' ' + anchorExact + ' ' + headingText);
+  return terms.every((term) => haystack.includes(term));
+}
+
 // =========================================================
-// 記事側軽量一覧モーダル（排他4択フィルタ・作成導線は下部バーへ一本化）
+// 記事側軽量一覧モーダル（キーワード検索 ＋ 排他4択フィルタ）
 // =========================================================
 export function createListModalController({
   state,
@@ -21,88 +40,149 @@ export function createListModalController({
   listModal.className = 'gn-list-modal';
   shadow.appendChild(listModal);
 
-  function renderListModal() {
-    if (!state.pageData) return;
-    listModal.textContent = '';
+  // 入力フォーカス・IME変換を維持するため、骨格DOMは再利用して一覧・件数のみ差し替える
+  const head = document.createElement('div');
+  head.className = 'gn-list-head';
 
-    const head = document.createElement('div');
-    head.className = 'gn-list-head';
+  const titleWrap = document.createElement('div');
+  titleWrap.className = 'gn-list-head-title';
 
-    const titleWrap = document.createElement('div');
-    titleWrap.className = 'gn-list-head-title';
+  const titleSpan = document.createElement('span');
+  titleWrap.appendChild(titleSpan);
 
-    const titleSpan = document.createElement('span');
-    titleSpan.textContent = 'このページの注釈 (' + state.pageData.annotations.length + ')';
-    titleWrap.appendChild(titleSpan);
+  const buildMeta = document.createElement('span');
+  buildMeta.className = 'gn-build-meta';
+  buildMeta.textContent = 'v' + buildInfo.version + ' · ' + buildInfo.buildTime;
+  titleWrap.appendChild(buildMeta);
 
-    const buildMeta = document.createElement('span');
-    buildMeta.className = 'gn-build-meta';
-    buildMeta.textContent = 'v' + buildInfo.version + ' · ' + buildInfo.buildTime;
-    titleWrap.appendChild(buildMeta);
+  head.appendChild(titleWrap);
 
-    head.appendChild(titleWrap);
+  const closeBtn = document.createElement('button');
+  closeBtn.className = 'gn-icon-btn';
+  closeBtn.textContent = '×';
+  closeBtn.setAttribute('aria-label', '閉じる');
+  closeBtn.addEventListener('click', () => {
+    state.isListOpen = false;
+    listModal.classList.remove('open');
+  });
+  head.appendChild(closeBtn);
+  listModal.appendChild(head);
 
-    const closeBtn = document.createElement('button');
-    closeBtn.className = 'gn-icon-btn';
-    closeBtn.textContent = '×';
-    closeBtn.setAttribute('aria-label', '閉じる');
-    closeBtn.addEventListener('click', () => {
-      state.isListOpen = false;
-      listModal.classList.remove('open');
-    });
-    head.appendChild(closeBtn);
-    listModal.appendChild(head);
+  const controls = document.createElement('div');
+  controls.className = 'gn-list-controls';
 
-    // 排他4択フィルタ（1行セグメント配置）
-    const controls = document.createElement('div');
-    controls.className = 'gn-list-controls';
+  // キーワード検索欄（4択フィルタ直上・16px以上でiOS自動ズーム防止）
+  const searchWrap = document.createElement('div');
+  searchWrap.className = 'gn-list-search-wrap';
 
-    const filterSeg = document.createElement('div');
-    filterSeg.className = 'gn-list-filter-seg';
+  const searchInput = document.createElement('input');
+  searchInput.type = 'search';
+  searchInput.className = 'gn-list-search-input';
+  searchInput.placeholder = 'このページの注釈を検索';
+  searchInput.setAttribute('aria-label', 'このページの注釈を検索');
 
-    for (const f of LIST_FILTERS) {
-      const fb = document.createElement('button');
-      fb.type = 'button';
-      fb.className = 'gn-list-filter-btn' + (state.listFilterType === f.id ? ' active' : '');
-      fb.textContent = f.label;
-      fb.setAttribute('aria-pressed', state.listFilterType === f.id ? 'true' : 'false');
-      fb.addEventListener('click', () => {
-        state.listFilterType = f.id;
-        renderListModal();
-      });
-      filterSeg.appendChild(fb);
+  const clearSearchBtn = document.createElement('button');
+  clearSearchBtn.type = 'button';
+  clearSearchBtn.className = 'gn-list-search-clear';
+  clearSearchBtn.textContent = '×';
+  clearSearchBtn.setAttribute('aria-label', '検索語をクリア');
+
+  searchInput.addEventListener('input', () => {
+    state.listSearchQuery = searchInput.value;
+    renderListResults();
+  });
+  searchInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      searchInput.blur();
     }
+  });
+  clearSearchBtn.addEventListener('click', () => {
+    state.listSearchQuery = '';
+    searchInput.value = '';
+    renderListResults();
+  });
 
-    controls.appendChild(filterSeg);
-    listModal.appendChild(controls);
+  searchWrap.appendChild(searchInput);
+  searchWrap.appendChild(clearSearchBtn);
+  controls.appendChild(searchWrap);
 
-    const itemsWrap = document.createElement('div');
-    itemsWrap.className = 'gn-list-items';
+  // 排他4択フィルタ（1行セグメント配置）
+  const filterSeg = document.createElement('div');
+  filterSeg.className = 'gn-list-filter-seg';
+  const filterBtns = new Map();
+
+  for (const f of LIST_FILTERS) {
+    const fb = document.createElement('button');
+    fb.type = 'button';
+    fb.className = 'gn-list-filter-btn';
+    fb.textContent = f.label;
+    fb.addEventListener('click', () => {
+      state.listFilterType = f.id;
+      renderListResults();
+    });
+    filterSeg.appendChild(fb);
+    filterBtns.set(f.id, fb);
+  }
+  controls.appendChild(filterSeg);
+  listModal.appendChild(controls);
+
+  const itemsWrap = document.createElement('div');
+  itemsWrap.className = 'gn-list-items';
+  listModal.appendChild(itemsWrap);
+
+  function renderListResults() {
+    if (!state.pageData) return;
+
+    const query = state.listSearchQuery || '';
+    const terms = splitSearchTerms(query);
+    const hasQuery = terms.length > 0;
+
+    if (searchInput.value !== query) {
+      searchInput.value = query;
+    }
+    clearSearchBtn.classList.toggle('show', query.length > 0);
+    buildMeta.textContent = 'v' + buildInfo.version + ' · ' + buildInfo.buildTime;
+
+    for (const [id, btn] of filterBtns.entries()) {
+      const isActive = state.listFilterType === id;
+      btn.classList.toggle('active', isActive);
+      btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+    }
 
     const totalCount = state.pageData.annotations.length;
     const filtered = state.pageData.annotations.filter((ann) => {
       if (state.listFilterType === 'marker') {
-        return ann.targetType === 'range' && Boolean(ann.colorId);
+        if (!(ann.targetType === 'range' && Boolean(ann.colorId))) return false;
+      } else if (state.listFilterType === 'sticky') {
+        if (!ann.note) return false;
+      } else if (state.listFilterType === 'handwriting') {
+        if (!noteHasHandwriting(ann.note)) return false;
       }
-      if (state.listFilterType === 'sticky') {
-        return Boolean(ann.note);
-      }
-      if (state.listFilterType === 'handwriting') {
-        return noteHasHandwriting(ann.note);
-      }
-      return true;
+      return matchesAnnotationSearch(ann, terms);
     });
+
+    titleSpan.textContent = hasQuery
+      ? 'このページの注釈 (' + filtered.length + ' / ' + totalCount + ')'
+      : 'このページの注釈 (' + totalCount + ')';
+
+    itemsWrap.textContent = '';
 
     if (filtered.length === 0) {
       const empty = document.createElement('div');
       empty.style.fontSize = '12px';
       empty.style.color = '#6b7280';
       empty.style.padding = '12px';
-      empty.textContent =
-        totalCount === 0
-          ? '注釈はまだありません。下のツールバーの『マーカー』や『付箋』から追加できます。'
-          : '選択中のフィルタに該当する注釈はありません。';
+      if (totalCount === 0) {
+        empty.textContent =
+          '注釈はまだありません。下のツールバーの『マーカー』や『付箋』から追加できます。';
+      } else if (hasQuery) {
+        empty.textContent = '一致する注釈はありません';
+      } else {
+        empty.textContent = '選択中のフィルタに該当する注釈はありません。';
+      }
       itemsWrap.appendChild(empty);
+      return;
     }
 
     for (const ann of filtered) {
@@ -184,14 +264,16 @@ export function createListModalController({
       });
       itemsWrap.appendChild(item);
     }
+  }
 
-    listModal.appendChild(itemsWrap);
+  function renderListModal() {
+    renderListResults();
   }
 
   function toggleListModal() {
     state.isListOpen = !state.isListOpen;
     listModal.classList.toggle('open', state.isListOpen);
-    if (state.isListOpen) renderListModal();
+    if (state.isListOpen) renderListResults();
   }
 
   return {
