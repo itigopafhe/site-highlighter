@@ -1,14 +1,20 @@
 import { getHighlightColor } from './state.js';
 import { noteHasHandwriting } from './utils.js';
 
+const LIST_FILTERS = [
+  { id: 'all', label: 'すべて' },
+  { id: 'marker', label: 'マーカー' },
+  { id: 'sticky', label: '付箋' },
+  { id: 'handwriting', label: '手書き' }
+];
+
 // =========================================================
-// 記事側軽量一覧モーダル（マーカー / 付箋あり / 箇所指定付箋の判別 ＋ バージョン表示）
+// 記事側軽量一覧モーダル（排他4択フィルタ・作成導線は下部バーへ一本化）
 // =========================================================
 export function createListModalController({
   state,
   shadow,
   buildInfo,
-  onStartStickyPlaceMode,
   onJumpToAnnotation
 }) {
   const listModal = document.createElement('div');
@@ -39,6 +45,7 @@ export function createListModalController({
     const closeBtn = document.createElement('button');
     closeBtn.className = 'gn-icon-btn';
     closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', '閉じる');
     closeBtn.addEventListener('click', () => {
       state.isListOpen = false;
       listModal.classList.remove('open');
@@ -46,53 +53,43 @@ export function createListModalController({
     head.appendChild(closeBtn);
     listModal.appendChild(head);
 
+    // 排他4択フィルタ（1行セグメント配置）
     const controls = document.createElement('div');
     controls.className = 'gn-list-controls';
 
-    const placeBtn = document.createElement('button');
-    placeBtn.className = 'gn-chip-btn active';
-    placeBtn.textContent = '＋付箋を貼る';
-    placeBtn.addEventListener('click', () => {
-      state.isListOpen = false;
-      listModal.classList.remove('open');
-      onStartStickyPlaceMode();
-    });
-    controls.appendChild(placeBtn);
+    const filterSeg = document.createElement('div');
+    filterSeg.className = 'gn-list-filter-seg';
 
-    const filters = [
-      { id: 'all', label: 'すべて' },
-      { id: 'sticky', label: '付箋あり' },
-      { id: 'block', label: '箇所指定' }
-    ];
-    for (const f of filters) {
+    for (const f of LIST_FILTERS) {
       const fb = document.createElement('button');
-      fb.className = 'gn-chip-btn' + (state.listFilterType === f.id ? ' active' : '');
+      fb.type = 'button';
+      fb.className = 'gn-list-filter-btn' + (state.listFilterType === f.id ? ' active' : '');
       fb.textContent = f.label;
+      fb.setAttribute('aria-pressed', state.listFilterType === f.id ? 'true' : 'false');
       fb.addEventListener('click', () => {
         state.listFilterType = f.id;
         renderListModal();
       });
-      controls.appendChild(fb);
+      filterSeg.appendChild(fb);
     }
 
-    const hwFilterBtn = document.createElement('button');
-    hwFilterBtn.className = 'gn-chip-btn' + (state.listOnlyHw ? ' active' : '');
-    hwFilterBtn.textContent = '手書きあり';
-    hwFilterBtn.addEventListener('click', () => {
-      state.listOnlyHw = !state.listOnlyHw;
-      renderListModal();
-    });
-    controls.appendChild(hwFilterBtn);
-
+    controls.appendChild(filterSeg);
     listModal.appendChild(controls);
 
     const itemsWrap = document.createElement('div');
     itemsWrap.className = 'gn-list-items';
 
+    const totalCount = state.pageData.annotations.length;
     const filtered = state.pageData.annotations.filter((ann) => {
-      if (state.listFilterType === 'sticky' && !ann.note) return false;
-      if (state.listFilterType === 'block' && ann.targetType !== 'block') return false;
-      if (state.listOnlyHw && !noteHasHandwriting(ann.note)) return false;
+      if (state.listFilterType === 'marker') {
+        return ann.targetType === 'range' && Boolean(ann.colorId);
+      }
+      if (state.listFilterType === 'sticky') {
+        return Boolean(ann.note);
+      }
+      if (state.listFilterType === 'handwriting') {
+        return noteHasHandwriting(ann.note);
+      }
       return true;
     });
 
@@ -102,7 +99,9 @@ export function createListModalController({
       empty.style.color = '#6b7280';
       empty.style.padding = '12px';
       empty.textContent =
-        '該当する注釈はありません。本文をマークするか、「＋付箋を貼る」から箇所指定付箋を追加できます。';
+        totalCount === 0
+          ? '注釈はまだありません。下のツールバーの『マーカー』や『付箋』から追加できます。'
+          : '選択中のフィルタに該当する注釈はありません。';
       itemsWrap.appendChild(empty);
     }
 
@@ -113,7 +112,11 @@ export function createListModalController({
       const metaRow = document.createElement('div');
       metaRow.className = 'gn-list-item-meta';
 
-      if (ann.targetType === 'range' && ann.colorId) {
+      const isMarker = ann.targetType === 'range' && Boolean(ann.colorId);
+      const hasNote = Boolean(ann.note);
+      const hasHw = noteHasHandwriting(ann.note);
+
+      if (isMarker) {
         const col = getHighlightColor(state, ann.colorId);
         const dot = document.createElement('span');
         dot.style.width = '10px';
@@ -121,32 +124,32 @@ export function createListModalController({
         dot.style.borderRadius = '50%';
         dot.style.backgroundColor = col.hex;
         dot.style.display = 'inline-block';
+        dot.style.flexShrink = '0';
         metaRow.appendChild(dot);
 
-        const pill = document.createElement('span');
-        pill.className = 'gn-type-pill ' + (ann.note ? 'sticky' : 'marker');
-        pill.textContent = ann.note ? '付箋あり' : 'マーカー';
-        metaRow.appendChild(pill);
+        const markerPill = document.createElement('span');
+        markerPill.className = 'gn-type-pill marker';
+        markerPill.textContent = 'マーカー';
+        metaRow.appendChild(markerPill);
 
-        const colLbl = document.createElement('span');
-        colLbl.textContent = col.label;
-        metaRow.appendChild(colLbl);
-      } else if (ann.targetType === 'block') {
-        const pill = document.createElement('span');
-        pill.className = 'gn-type-pill block';
-        pill.textContent = '箇所指定付箋';
-        metaRow.appendChild(pill);
+        if (hasNote) {
+          const stickyPill = document.createElement('span');
+          stickyPill.className = 'gn-type-pill sticky';
+          stickyPill.textContent = '付箋';
+          metaRow.appendChild(stickyPill);
+        }
       } else {
-        const pill = document.createElement('span');
-        pill.className = 'gn-type-pill block';
-        pill.textContent = '付箋';
-        metaRow.appendChild(pill);
+        const stickyOnlyPill = document.createElement('span');
+        stickyOnlyPill.className = 'gn-type-pill block';
+        stickyOnlyPill.textContent = '付箋のみ';
+        metaRow.appendChild(stickyOnlyPill);
       }
 
-      if (noteHasHandwriting(ann.note)) {
-        const hwLbl = document.createElement('span');
-        hwLbl.textContent = '[手書きあり]';
-        metaRow.appendChild(hwLbl);
+      if (hasHw) {
+        const hwPill = document.createElement('span');
+        hwPill.className = 'gn-type-pill hw';
+        hwPill.textContent = '手書き';
+        metaRow.appendChild(hwPill);
       }
 
       if (state.unresolvedIds.has(ann.id)) {

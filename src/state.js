@@ -53,8 +53,7 @@ export function createAppState() {
     hwIsPointerDown: false,
     // 一覧モーダル状態
     isListOpen: false,
-    listFilterType: 'all',
-    listOnlyHw: false
+    listFilterType: 'all'
   };
 }
 

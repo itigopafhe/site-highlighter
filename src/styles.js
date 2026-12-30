@@ -689,13 +689,34 @@ export const UI_STYLES = `
     letter-spacing: 0.01em;
   }
   .gn-list-controls {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    flex-wrap: wrap;
     padding: 8px 10px;
     border-bottom: 1px solid #e5e7eb;
     background: #fff;
+  }
+  .gn-list-filter-seg {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border-radius: 9px;
+    background: #f1f5f9;
+  }
+  .gn-list-filter-btn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    border-radius: 7px;
+    padding: 6px 2px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    text-align: center;
+  }
+  .gn-list-filter-btn.active {
+    background: #1f2937;
+    color: #fff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
   }
   .gn-list-items {
     flex: 1;
@@ -739,6 +760,10 @@ export const UI_STYLES = `
   .gn-type-pill.block {
     background: #ede9fe;
     color: #6d28d9;
+  }
+  .gn-type-pill.hw {
+    background: #fef3c7;
+    color: #92400e;
   }
   .gn-list-item-quote {
     font-size: 12px;

@@ -475,7 +475,6 @@ function bootstrap() {
     state,
     shadow,
     buildInfo,
-    onStartStickyPlaceMode: () => setStickyPlaceMode(true),
     onJumpToAnnotation: jumpToAnnotationInPage
   });
 
