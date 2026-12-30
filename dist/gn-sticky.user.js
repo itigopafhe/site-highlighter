@@ -2,7 +2,7 @@
 // @name         GoodNotes風 Webマーカー＆正方形付箋
 // @namespace    gn-web-sticky
 // @version      0.1.1
-// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2026-12-30 20:28 JST)
+// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2026-12-30 20:42 JST)
 // @match        https://*/*
 // @match        http://*/*
 // @grant        GM.getValue
@@ -13,7 +13,7 @@
   'use strict';
 
   const __GN_VERSION__ = "0.1.1";
-  const __GN_BUILD_TIME__ = "2026-12-30 20:28 JST";
+  const __GN_BUILD_TIME__ = "2026-12-30 20:42 JST";
 
   // --- src/constants.js ---
   // =========================================================
@@ -47,10 +47,10 @@
       overlapPriority: 'shorterFirst'
     },
     highlightPalette: [
-      { id: 'hl-yellow', label: '重要', hex: '#FFF176', alpha: 0.48, order: 1 },
-      { id: 'hl-red', label: '最優先', hex: '#FF8A80', alpha: 0.52, order: 2 },
-      { id: 'hl-blue', label: '用語・調べ物', hex: '#80D8FF', alpha: 0.45, order: 3 },
-      { id: 'hl-green', label: '引用・メモ', hex: '#B9F6CA', alpha: 0.48, order: 4 }
+      { id: 'hl-yellow', label: '黄', hex: '#FFF176', alpha: 0.48, order: 1 },
+      { id: 'hl-red', label: '赤', hex: '#FF8A80', alpha: 0.52, order: 2 },
+      { id: 'hl-blue', label: '青', hex: '#80D8FF', alpha: 0.45, order: 3 },
+      { id: 'hl-green', label: '緑', hex: '#B9F6CA', alpha: 0.48, order: 4 }
     ],
     paperPalette: [
       { id: 'paper-cream', label: 'クリーム', bgHex: '#FFFDF0', lineHex: '#E6E0C8', order: 1 },
@@ -187,6 +187,13 @@
   }
 
   // --- src/storage.js ---
+  const LEGACY_HIGHLIGHT_LABELS = {
+    'hl-yellow': '重要',
+    'hl-red': '最優先',
+    'hl-blue': '用語・調べ物',
+    'hl-green': '引用・メモ'
+  };
+  
   // =========================================================
   // ストレージ層（GM API ＋ localStorageフォールバック）
   // =========================================================
@@ -220,12 +227,32 @@
       await storageSet(META_KEY, fresh);
       return fresh;
     }
-    return {
+    const merged = {
       ...deepClone(DEFAULT_META),
       ...saved,
       settings: { ...DEFAULT_META.settings, ...(saved.settings || {}) },
       pages: saved.pages || {}
     };
+  
+    // 旧デフォルトの用途ラベルがそのまま残っていれば色名ラベル（黄/赤/青/緑）へ移行
+    if (Array.isArray(merged.highlightPalette)) {
+      let migrated = false;
+      merged.highlightPalette = merged.highlightPalette.map((col) => {
+        if (LEGACY_HIGHLIGHT_LABELS[col.id] && col.label === LEGACY_HIGHLIGHT_LABELS[col.id]) {
+          const nextDef = DEFAULT_META.highlightPalette.find((d) => d.id === col.id);
+          if (nextDef) {
+            migrated = true;
+            return { ...col, label: nextDef.label };
+          }
+        }
+        return col;
+      });
+      if (migrated) {
+        await storageSet(META_KEY, merged);
+      }
+    }
+  
+    return merged;
   }
   
   async function loadPageData(urlHash, normUrl) {
@@ -529,6 +556,20 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .gn-menu-color-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid rgba(0,0,0,0.18);
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    .gn-menu-color-dot.active {
+      border-color: #2563eb;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.28);
+      transform: scale(1.08);
     }
     .gn-menu-divider {
       height: 1px;
@@ -1775,9 +1816,10 @@
         rowHl.appendChild(lbl);
         for (const col of state.meta.highlightPalette) {
           const b = document.createElement('button');
-          b.className = 'gn-chip-btn' + (ann.colorId === col.id ? ' active' : '');
+          b.className = 'gn-menu-color-dot' + (ann.colorId === col.id ? ' active' : '');
           b.style.backgroundColor = col.hex;
-          b.textContent = col.label;
+          b.title = col.label;
+          b.setAttribute('aria-label', '本文色：' + col.label);
           b.addEventListener('click', async () => {
             ann.colorId = col.id;
             ann.updatedAt = new Date().toISOString();

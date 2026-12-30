@@ -1,6 +1,13 @@
 import { DEFAULT_META, META_KEY, SCHEMA_VERSION } from './constants.js';
 import { deepClone } from './utils.js';
 
+const LEGACY_HIGHLIGHT_LABELS = {
+  'hl-yellow': '重要',
+  'hl-red': '最優先',
+  'hl-blue': '用語・調べ物',
+  'hl-green': '引用・メモ'
+};
+
 // =========================================================
 // ストレージ層（GM API ＋ localStorageフォールバック）
 // =========================================================
@@ -34,12 +41,32 @@ export async function loadMeta() {
     await storageSet(META_KEY, fresh);
     return fresh;
   }
-  return {
+  const merged = {
     ...deepClone(DEFAULT_META),
     ...saved,
     settings: { ...DEFAULT_META.settings, ...(saved.settings || {}) },
     pages: saved.pages || {}
   };
+
+  // 旧デフォルトの用途ラベルがそのまま残っていれば色名ラベル（黄/赤/青/緑）へ移行
+  if (Array.isArray(merged.highlightPalette)) {
+    let migrated = false;
+    merged.highlightPalette = merged.highlightPalette.map((col) => {
+      if (LEGACY_HIGHLIGHT_LABELS[col.id] && col.label === LEGACY_HIGHLIGHT_LABELS[col.id]) {
+        const nextDef = DEFAULT_META.highlightPalette.find((d) => d.id === col.id);
+        if (nextDef) {
+          migrated = true;
+          return { ...col, label: nextDef.label };
+        }
+      }
+      return col;
+    });
+    if (migrated) {
+      await storageSet(META_KEY, merged);
+    }
+  }
+
+  return merged;
 }
 
 export async function loadPageData(urlHash, normUrl) {

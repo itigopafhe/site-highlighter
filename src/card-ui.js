@@ -300,9 +300,10 @@ export function createCardController({
       rowHl.appendChild(lbl);
       for (const col of state.meta.highlightPalette) {
         const b = document.createElement('button');
-        b.className = 'gn-chip-btn' + (ann.colorId === col.id ? ' active' : '');
+        b.className = 'gn-menu-color-dot' + (ann.colorId === col.id ? ' active' : '');
         b.style.backgroundColor = col.hex;
-        b.textContent = col.label;
+        b.title = col.label;
+        b.setAttribute('aria-label', '本文色：' + col.label);
         b.addEventListener('click', async () => {
           ann.colorId = col.id;
           ann.updatedAt = new Date().toISOString();

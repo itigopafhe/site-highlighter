@@ -255,6 +255,20 @@ export const UI_STYLES = `
     overflow: hidden;
     text-overflow: ellipsis;
   }
+  .gn-menu-color-dot {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.18);
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+  }
+  .gn-menu-color-dot.active {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.28);
+    transform: scale(1.08);
+  }
   .gn-menu-divider {
     height: 1px;
     background: #e5e7eb;

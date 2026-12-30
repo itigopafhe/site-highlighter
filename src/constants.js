@@ -29,10 +29,10 @@ export const DEFAULT_META = {
     overlapPriority: 'shorterFirst'
   },
   highlightPalette: [
-    { id: 'hl-yellow', label: '重要', hex: '#FFF176', alpha: 0.48, order: 1 },
-    { id: 'hl-red', label: '最優先', hex: '#FF8A80', alpha: 0.52, order: 2 },
-    { id: 'hl-blue', label: '用語・調べ物', hex: '#80D8FF', alpha: 0.45, order: 3 },
-    { id: 'hl-green', label: '引用・メモ', hex: '#B9F6CA', alpha: 0.48, order: 4 }
+    { id: 'hl-yellow', label: '黄', hex: '#FFF176', alpha: 0.48, order: 1 },
+    { id: 'hl-red', label: '赤', hex: '#FF8A80', alpha: 0.52, order: 2 },
+    { id: 'hl-blue', label: '青', hex: '#80D8FF', alpha: 0.45, order: 3 },
+    { id: 'hl-green', label: '緑', hex: '#B9F6CA', alpha: 0.48, order: 4 }
   ],
   paperPalette: [
     { id: 'paper-cream', label: 'クリーム', bgHex: '#FFFDF0', lineHex: '#E6E0C8', order: 1 },
