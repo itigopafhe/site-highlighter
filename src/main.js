@@ -510,7 +510,21 @@ function bootstrap() {
     state,
     shadow,
     buildInfo,
-    onJumpToAnnotation: jumpToAnnotationInPage
+    onJumpToAnnotation: jumpToAnnotationInPage,
+    onDeleteAnnotation: async (annId) => {
+      state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== annId);
+      await saveCurrentPage();
+      if (state.openAnnId === annId && cardController) {
+        await cardController.closeCard();
+      }
+      if (state.popoverOpen && state.popoverAnnId === annId && popoverController) {
+        popoverController.closePopover();
+      }
+      highlightRenderer.renderHighlightsAndBadges();
+      renderBottomBar();
+      if (state.isListOpen && listController) listController.renderListModal();
+      showToast('注釈を削除しました');
+    }
   });
 
   // 付箋配置モード：キャプチャ段階でリンク遷移を抑止し、段落ブロックを取得して付箋作成

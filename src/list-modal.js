@@ -57,8 +57,10 @@ export function createListModalController({
   state,
   shadow,
   buildInfo,
-  onJumpToAnnotation
+  onJumpToAnnotation,
+  onDeleteAnnotation
 }) {
+  let confirmDeleteAnnId = null;
   const listModal = document.createElement('div');
   listModal.className = 'gn-list-modal';
   shadow.appendChild(listModal);
@@ -217,8 +219,10 @@ export function createListModalController({
     }
 
     for (const ann of filtered) {
-      const item = document.createElement('button');
+      const item = document.createElement('div');
       item.className = 'gn-list-item';
+      item.setAttribute('role', 'button');
+      item.tabIndex = 0;
 
       const metaRow = document.createElement('div');
       metaRow.className = 'gn-list-item-meta';
@@ -269,6 +273,20 @@ export function createListModalController({
         warn.textContent = '位置未検出';
         metaRow.appendChild(warn);
       }
+
+      if (onDeleteAnnotation) {
+        const delBtn = document.createElement('button');
+        delBtn.type = 'button';
+        delBtn.className = 'gn-list-del-btn';
+        delBtn.textContent = '削除';
+        delBtn.setAttribute('aria-label', 'この注釈を削除');
+        delBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          confirmDeleteAnnId = confirmDeleteAnnId === ann.id ? null : ann.id;
+          renderListResults();
+        });
+        metaRow.appendChild(delBtn);
+      }
       item.appendChild(metaRow);
 
       const quote = document.createElement('div');
@@ -290,8 +308,52 @@ export function createListModalController({
         item.appendChild(body);
       }
 
+      if (confirmDeleteAnnId === ann.id && onDeleteAnnotation) {
+        const confirmBar = document.createElement('div');
+        confirmBar.className = 'gn-list-confirm-bar';
+        confirmBar.addEventListener('click', (e) => e.stopPropagation());
+
+        const msg = document.createElement('span');
+        msg.textContent = '削除しますか？';
+        confirmBar.appendChild(msg);
+
+        const actions = document.createElement('div');
+        actions.className = 'gn-list-confirm-actions';
+
+        const yesBtn = document.createElement('button');
+        yesBtn.type = 'button';
+        yesBtn.className = 'gn-list-confirm-yes';
+        yesBtn.textContent = '削除する';
+        yesBtn.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          confirmDeleteAnnId = null;
+          await onDeleteAnnotation(ann.id);
+        });
+
+        const noBtn = document.createElement('button');
+        noBtn.type = 'button';
+        noBtn.className = 'gn-list-confirm-no';
+        noBtn.textContent = 'キャンセル';
+        noBtn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          confirmDeleteAnnId = null;
+          renderListResults();
+        });
+
+        actions.appendChild(yesBtn);
+        actions.appendChild(noBtn);
+        confirmBar.appendChild(actions);
+        item.appendChild(confirmBar);
+      }
+
       item.addEventListener('click', () => {
         onJumpToAnnotation(ann.id);
+      });
+      item.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onJumpToAnnotation(ann.id);
+        }
       });
       itemsWrap.appendChild(item);
     }
