@@ -273,9 +273,9 @@
       </p>
       <p class="hero-note">※初回だけ、Safari拡張機能の設定が必要です</p>
       <div class="tools-row">
-        <a href="./gn-sticky.user.js" download="gn-sticky.user.js" class="btn btn-green">拡張用ファイルをダウンロード</a>
-        <a href="./manager.html" class="btn btn-primary">メモの一覧・整理ページ（アカウント不要）</a>
-        <a href="./updates.html" class="btn">更新情報・ご要望</a>
+        <a href="#demo" class="btn btn-primary">このページで試す</a>
+        <a href="#setup" class="btn">はじめ方を見る</a>
+        <a href="./manager.html" class="btn">メモの一覧・整理ページ（アカウント不要）</a>
       </div>
     </section>
 
@@ -289,7 +289,7 @@
       <div class="feature-grid">
         <div class="feature-box">
           <strong>文にマーカー、段落に付箋</strong>
-          <p>大事な一文だけに色を引くことも、マーカーを引かずに段落へ付箋を貼ることもできます。色の重ね塗りや変更もその場でできます。</p>
+          <p>気になった文に色を引けます。段落に直接付箋を貼ることもできます。</p>
         </div>
         <div class="feature-box">
           <strong>テキストも手書きも同じ付箋に</strong>
@@ -302,12 +302,17 @@
       </div>
     </section>
 
-    <section class="panel">
+    <section id="setup" class="panel">
       <h2>はじめ方（iPhone / iPad Safari）</h2>
       <ol class="steps">
         <li>App Store で Safari 拡張機能 <strong>「Userscripts」</strong> をインストールします。</li>
         <li><strong>「Userscripts」アプリ</strong>を開き、<strong>「Set Userscripts Directory」</strong> をタップして、スクリプトを置くフォルダを1つ決めます（iCloud Drive や「このiPhone内」に <code>Userscripts</code> フォルダを作ると分かりやすいです）。</li>
-        <li>上の <strong>「拡張用ファイルをダウンロード」</strong> ボタンから <code>gn-sticky.user.js</code> を保存し、<strong>「ファイル」アプリ</strong>の「ダウンロード」フォルダから、手順2で決めたフォルダへ移動します。</li>
+        <li>
+          下のボタンから <code>gn-sticky.user.js</code> を保存し、<strong>「ファイル」アプリ</strong>の「ダウンロード」フォルダから、手順2で決めたフォルダへ移動します。
+          <div style="margin-top:8px;">
+            <a href="./gn-sticky.user.js" download="gn-sticky.user.js" class="btn btn-green">拡張用ファイルをダウンロード（gn-sticky.user.js）</a>
+          </div>
+        </li>
         <li><strong>設定 → Safari → 拡張機能 → Userscripts</strong> を開いてオンにし、下の「Webサイト」で使うサイト（または「すべてのWebサイト」）を許可します。</li>
         <li>Safari でWeb記事を開き、右端に表示される「ノート」ボタンから使い始めます。</li>
       </ol>
@@ -316,37 +321,33 @@
       </div>
     </section>
 
-    <article class="panel">
-      <h2>そのまま試せるデモ記事</h2>
+    <article id="demo" class="panel">
+      <h2>このページで試してみる</h2>
       <p>
-        下の文章を使って、拡張機能を入れる前に右端の「ノート」ボタンから動きを試せます。
-        まずはこの段落の中の好きな一文をなぞるか選択して、下部バーの「選択をマーク」を押してみてください。
+        拡張機能を入れる前に、右端の「ノート」ボタンからこの文章で動きを試せます。
       </p>
 
-      <h3>重ね塗りと色の変更</h3>
+      <h3>1. まずはマーカーを引いてみる</h3>
       <p>
-        ページ上の文章やレイアウトを崩さずに、上から色を引くようにマーカーを重ねられます。
-        たとえば、この段落全体を黄色でマークしたあとに、途中の「上から色を引くようにマーカーを重ねられます」だけを赤でマークして、タップしてみてください。
+        この段落の中で残しておきたい文を選び、「ノート」から開く下のバーで「選択をマーク」を押します。
+        引いたマーカーをタップすると、色を変えたり消したりできます。
+      </p>
+
+      <h3>2. 付箋を貼ってメモを書く</h3>
+      <p>
+        下のバーで「付箋を貼る」を選んでから、この段落をタップすると付箋が貼れます。
+        開いた付箋にはテキストでも手書きでもメモを残せます。
       </p>
       <div class="callout">
-        マーカーをタップすると、色の変更・付箋の追加・削除がその場で行えます。
+        引いたマーカーをタップして「＋付箋」を押すと、その文にメモを添えることもできます。
       </div>
 
-      <h3>リンクがある段落への付箋</h3>
+      <h3>3. あとから見返す</h3>
       <p>
-        マーカーを引かなくても、下部バーの「付箋を貼る」を選んで段落をタップすれば付箋が貼れます。
-        下の箇条書きのようにリンクが含まれている行をタップしても、リンクを誤って開くことはありません。
+        付けたマーカーや付箋は、下のバーの「一覧」から見返したり検索したりできます。不要になったものはその場で消せます。
       </p>
-      <ul class="article-list">
-        <li><a href="https://ja.wikipedia.org/wiki/Safari" target="_blank" rel="noopener noreferrer">リンク入りの文章</a>の上からでも付箋を貼れます。</li>
-        <li>付箋を開くと、テキストと手書きを切り替えてメモできます。</li>
-        <li>同じ段落に複数の付箋を貼っても、バッジが縦に並んで選びやすくなります。</li>
-      </ul>
-
-      <h3>あとからの見返し方</h3>
       <p>
-        ページに付けたマーカーや付箋は、下部バーの「一覧」からキーワードで絞り込んだり、不要なものを削除したりできます。
-        別の記事のメモへリンクを貼ることもできるので、調べものをまとめる用途にも使えます。
+        いろいろな記事のメモをまとめて探したいときは、<a href="./manager.html">メモの一覧・整理ページ</a>を使います。
       </p>
     </article>
 
@@ -415,6 +416,6 @@
       window.addEventListener('focus', updateStatus);
     })();
   </script>
-  <script src="./gn-sticky.bundle.js?v=20261231005400"></script>
+  <script src="./gn-sticky.bundle.js?v=20261231010159"></script>
 </body>
 </html>
