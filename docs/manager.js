@@ -1359,6 +1359,40 @@
       showToast('紙色を追加しました');
     });
 
+    const resetHlConfirm = document.getElementById('reset-hl-confirm');
+    document.getElementById('reset-hl-palette-btn').addEventListener('click', () => {
+      resetHlConfirm.classList.toggle('hidden');
+    });
+    document.getElementById('reset-hl-no').addEventListener('click', () => {
+      resetHlConfirm.classList.add('hidden');
+    });
+    document.getElementById('reset-hl-yes').addEventListener('click', async () => {
+      state.meta.highlightPalette = deepClone(DEFAULT_META.highlightPalette);
+      state.meta.settings.defaultHighlightColorId = DEFAULT_META.settings.defaultHighlightColorId;
+      state.meta = await api.saveMeta(state.meta);
+      resetHlConfirm.classList.add('hidden');
+      renderSettings();
+      renderLibraryDetail();
+      showToast('マーカー色をデフォルトに戻しました');
+    });
+
+    const resetPaperConfirm = document.getElementById('reset-paper-confirm');
+    document.getElementById('reset-paper-palette-btn').addEventListener('click', () => {
+      resetPaperConfirm.classList.toggle('hidden');
+    });
+    document.getElementById('reset-paper-no').addEventListener('click', () => {
+      resetPaperConfirm.classList.add('hidden');
+    });
+    document.getElementById('reset-paper-yes').addEventListener('click', async () => {
+      state.meta.paperPalette = deepClone(DEFAULT_META.paperPalette);
+      state.meta.settings.defaultPaperColorId = DEFAULT_META.settings.defaultPaperColorId;
+      state.meta = await api.saveMeta(state.meta);
+      resetPaperConfirm.classList.add('hidden');
+      renderSettings();
+      renderLibraryDetail();
+      showToast('紙色をデフォルトに戻しました');
+    });
+
     document.getElementById('export-json-btn').addEventListener('click', async () => {
       const backup = await api.exportAll();
       const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
@@ -1464,7 +1498,7 @@
       state.allPagesCache = null;
       renderLibraryList();
       renderLibraryDetail();
-      showToast('目次（gn_meta_v1）を再構築しました');
+      showToast('記事一覧を最新の状態に更新しました');
     });
   }
 

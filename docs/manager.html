@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="gn-manager-app" content="1" />
   <title>Site Highlighter 管理サイト</title>
-  <link rel="stylesheet" href="./manager.css?v=20261230222213" />
+  <link rel="stylesheet" href="./manager.css?v=20261230223231" />
 </head>
 <body>
   <header class="mgr-header">
@@ -73,17 +73,35 @@
     <section id="tab-settings" class="mgr-panel" role="tabpanel">
       <div class="mgr-settings-grid">
         <div class="mgr-card">
-          <h2 class="mgr-section-title">マーカーパレット（highlightPalette）</h2>
-          <p class="mgr-muted-sm">色名・カラー・不透明度を編集できます。変更は即時保存されます。</p>
+          <h2 class="mgr-section-title">マーカーパレット</h2>
           <div id="hl-palette-list" class="mgr-palette-list"></div>
-          <button id="add-hl-color-btn" type="button" class="mgr-btn" style="margin-top:10px;">＋ マーカー色を追加</button>
+          <div class="mgr-inline-actions" style="margin-top:10px;">
+            <button id="add-hl-color-btn" type="button" class="mgr-btn">＋ マーカー色を追加</button>
+            <button id="reset-hl-palette-btn" type="button" class="mgr-btn">デフォルトに戻す</button>
+          </div>
+          <div id="reset-hl-confirm" class="mgr-confirm-bar hidden" style="margin-top:8px;">
+            <span>マーカー色を初期設定に戻しますか？</span>
+            <div class="mgr-inline-actions">
+              <button id="reset-hl-yes" type="button" class="mgr-btn sm danger solid">戻す</button>
+              <button id="reset-hl-no" type="button" class="mgr-btn sm">キャンセル</button>
+            </div>
+          </div>
         </div>
 
         <div class="mgr-card">
-          <h2 class="mgr-section-title">紙色パレット（paperPalette）</h2>
-          <p class="mgr-muted-sm">付箋カードの背景色・罫線色を編集できます。</p>
+          <h2 class="mgr-section-title">紙色パレット</h2>
           <div id="paper-palette-list" class="mgr-palette-list"></div>
-          <button id="add-paper-color-btn" type="button" class="mgr-btn" style="margin-top:10px;">＋ 紙色を追加</button>
+          <div class="mgr-inline-actions" style="margin-top:10px;">
+            <button id="add-paper-color-btn" type="button" class="mgr-btn">＋ 紙色を追加</button>
+            <button id="reset-paper-palette-btn" type="button" class="mgr-btn">デフォルトに戻す</button>
+          </div>
+          <div id="reset-paper-confirm" class="mgr-confirm-bar hidden" style="margin-top:8px;">
+            <span>紙色を初期設定に戻しますか？</span>
+            <div class="mgr-inline-actions">
+              <button id="reset-paper-yes" type="button" class="mgr-btn sm danger solid">戻す</button>
+              <button id="reset-paper-no" type="button" class="mgr-btn sm">キャンセル</button>
+            </div>
+          </div>
         </div>
 
         <div class="mgr-card mgr-card-wide">
@@ -91,7 +109,7 @@
           <div class="mgr-backup-row">
             <div class="mgr-backup-box">
               <h3>JSON エクスポート</h3>
-              <p class="mgr-muted-sm">目次（<code>gn_meta_v1</code>）と全ページデータを日付付き JSON ファイルで保存します。</p>
+              <p class="mgr-muted-sm">設定とすべての記事・メモを日付付き JSON ファイルで保存します。</p>
               <button id="export-json-btn" type="button" class="mgr-btn primary">JSON をダウンロード</button>
             </div>
 
@@ -114,9 +132,9 @@
             </div>
 
             <div class="mgr-backup-box">
-              <h3>目次の再構築</h3>
-              <p class="mgr-muted-sm">保存済みの全ページデータから <code>gn_meta_v1</code> のサマリを再計算します。</p>
-              <button id="rebuild-meta-btn" type="button" class="mgr-btn">目次（gn_meta_v1）を再構築</button>
+              <h3>記事一覧の更新</h3>
+              <p class="mgr-muted-sm">件数や更新日の表示がずれたときに、保存済みの記事・メモから一覧を最新の状態に揃え直します。</p>
+              <button id="rebuild-meta-btn" type="button" class="mgr-btn">一覧を更新する</button>
             </div>
           </div>
         </div>
@@ -126,6 +144,6 @@
 
   <div id="mgr-toast" class="mgr-toast" role="status" aria-live="polite"></div>
 
-  <script src="./manager.js?v=20261230222213"></script>
+  <script src="./manager.js?v=20261230223231"></script>
 </body>
 </html>
