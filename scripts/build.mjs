@@ -11,6 +11,7 @@ const MODULE_ORDER = [
   'utils.js',
   'state.js',
   'storage.js',
+  'bridge.js',
   'styles.js',
   'anchor.js',
   'highlight.js',
@@ -70,10 +71,13 @@ function buildUserscriptHeader(version, buildTime) {
     '// @namespace    gn-web-sticky',
     `// @version      ${version}`,
     `// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: ${buildTime})`,
+    '// @match        https://itigopafhe.github.io/*',
     '// @match        https://*/*',
     '// @match        http://*/*',
     '// @grant        GM.getValue',
     '// @grant        GM.setValue',
+    '// @grant        GM.deleteValue',
+    '// @grant        GM.listValues',
     '// @run-at       document-idle',
     '// ==/UserScript==',
     ''
@@ -102,6 +106,25 @@ function updateIndexCacheQuery(indexPath, cacheKey) {
   return false;
 }
 
+function updateManagerCacheQuery(managerPath, cacheKey) {
+  if (!existsSync(managerPath)) return false;
+  const html = readFileSync(managerPath, 'utf8');
+  const nextHtml = html
+    .replace(
+      /href="\.\/manager\.css(?:\?v=[^"]*)?"/,
+      `href="./manager.css?v=${cacheKey}"`
+    )
+    .replace(
+      /src="\.\/manager\.js(?:\?v=[^"]*)?"/,
+      `src="./manager.js?v=${cacheKey}"`
+    );
+  if (nextHtml !== html) {
+    writeFileSync(managerPath, nextHtml, 'utf8');
+    return true;
+  }
+  return false;
+}
+
 function main() {
   const pkg = JSON.parse(readFileSync(resolve(ROOT_DIR, 'package.json'), 'utf8'));
   const version = pkg.version || '0.2.0';
@@ -117,6 +140,7 @@ function main() {
   const userscriptPath = resolve(distDir, 'gn-sticky.user.js');
   const bundlePath = resolve(docsDir, 'gn-sticky.bundle.js');
   const indexPath = resolve(docsDir, 'index.html');
+  const managerPath = resolve(docsDir, 'manager.html');
 
   const userscriptOut = buildUserscriptHeader(version, buildTime) + core;
   const bundleOut = buildBrowserBanner(version, buildTime) + core;
@@ -124,12 +148,16 @@ function main() {
   writeFileSync(userscriptPath, userscriptOut, 'utf8');
   writeFileSync(bundlePath, bundleOut, 'utf8');
   const updatedHtml = updateIndexCacheQuery(indexPath, cacheKey);
+  const updatedManagerHtml = updateManagerCacheQuery(managerPath, cacheKey);
 
   console.log(`Built v${version} (${buildTime})`);
   console.log(`  - dist/gn-sticky.user.js (${Buffer.byteLength(userscriptOut, 'utf8')} bytes)`);
   console.log(`  - docs/gn-sticky.bundle.js (${Buffer.byteLength(bundleOut, 'utf8')} bytes)`);
   console.log(
     `  - docs/index.html cache query: ${updatedHtml ? `?v=${cacheKey}` : 'unchanged'}`
+  );
+  console.log(
+    `  - docs/manager.html cache query: ${updatedManagerHtml ? `?v=${cacheKey}` : 'unchanged'}`
   );
 }
 

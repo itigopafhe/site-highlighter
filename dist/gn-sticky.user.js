@@ -2,18 +2,21 @@
 // @name         GoodNotes風 Webマーカー＆正方形付箋
 // @namespace    gn-web-sticky
 // @version      0.2.0
-// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2026-12-30 22:08 JST)
+// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2026-12-30 22:22 JST)
+// @match        https://itigopafhe.github.io/*
 // @match        https://*/*
 // @match        http://*/*
 // @grant        GM.getValue
 // @grant        GM.setValue
+// @grant        GM.deleteValue
+// @grant        GM.listValues
 // @run-at       document-idle
 // ==/UserScript==
 (() => {
   'use strict';
 
   const __GN_VERSION__ = "0.2.0";
-  const __GN_BUILD_TIME__ = "2026-12-30 22:08 JST";
+  const __GN_BUILD_TIME__ = "2026-12-30 22:22 JST";
 
   // --- src/constants.js ---
   // =========================================================
@@ -290,6 +293,36 @@
     }
   }
   
+  async function storageRemove(key) {
+    if (typeof GM !== 'undefined' && typeof GM.deleteValue === 'function') {
+      await GM.deleteValue(key);
+    } else {
+      localStorage.removeItem('__gn_' + key);
+    }
+  }
+  
+  async function storageListKeys() {
+    if (typeof GM !== 'undefined' && typeof GM.listValues === 'function') {
+      const keys = await GM.listValues();
+      return Array.isArray(keys) ? keys : [];
+    }
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('__gn_')) {
+        keys.push(k.slice(5));
+      }
+    }
+    return keys;
+  }
+  
+  function getStorageMode() {
+    if (typeof GM !== 'undefined' && typeof GM.getValue === 'function') {
+      return 'gm';
+    }
+    return 'localStorage';
+  }
+  
   async function loadMeta() {
     const saved = await storageGet(META_KEY, null);
     if (!saved || typeof saved !== 'object') {
@@ -301,7 +334,13 @@
       ...deepClone(DEFAULT_META),
       ...saved,
       settings: { ...DEFAULT_META.settings, ...(saved.settings || {}) },
-      pages: saved.pages || {}
+      highlightPalette: Array.isArray(saved.highlightPalette)
+        ? saved.highlightPalette
+        : deepClone(DEFAULT_META.highlightPalette),
+      paperPalette: Array.isArray(saved.paperPalette)
+        ? saved.paperPalette
+        : deepClone(DEFAULT_META.paperPalette),
+      pages: saved.pages && typeof saved.pages === 'object' ? saved.pages : {}
     };
   
     // 旧デフォルトの用途ラベルがそのまま残っていれば色名ラベル（黄/赤/青/緑）へ移行
@@ -325,6 +364,28 @@
     return merged;
   }
   
+  async function saveMeta(nextMeta) {
+    const base = deepClone(DEFAULT_META);
+    const safe = {
+      ...base,
+      ...(nextMeta && typeof nextMeta === 'object' ? nextMeta : {}),
+      schemaVersion: SCHEMA_VERSION,
+      settings: { ...base.settings, ...((nextMeta && nextMeta.settings) || {}) },
+      highlightPalette:
+        nextMeta && Array.isArray(nextMeta.highlightPalette) && nextMeta.highlightPalette.length > 0
+          ? nextMeta.highlightPalette
+          : base.highlightPalette,
+      paperPalette:
+        nextMeta && Array.isArray(nextMeta.paperPalette) && nextMeta.paperPalette.length > 0
+          ? nextMeta.paperPalette
+          : base.paperPalette,
+      pages: nextMeta && nextMeta.pages && typeof nextMeta.pages === 'object' ? nextMeta.pages : {},
+      updatedAt: new Date().toISOString()
+    };
+    await storageSet(META_KEY, safe);
+    return safe;
+  }
+  
   async function loadPageData(urlHash, normUrl) {
     const key = 'gn_page_' + urlHash;
     const saved = await storageGet(key, null);
@@ -338,16 +399,29 @@
     return {
       schemaVersion: SCHEMA_VERSION,
       urlHash,
-      url: normUrl,
-      title: document.title || normUrl,
+      url: normUrl || '',
+      title: (normUrl && normUrl !== '' ? normUrl : document.title) || '',
       pageNote: null,
       annotations: []
     };
   }
   
+  async function loadPageDataByHash(urlHash) {
+    const saved = await storageGet('gn_page_' + urlHash, null);
+    if (saved && Array.isArray(saved.annotations)) {
+      if (!Object.prototype.hasOwnProperty.call(saved, 'pageNote')) {
+        saved.pageNote = null;
+      }
+      return saved;
+    }
+    return null;
+  }
+  
   async function savePageAndSyncMeta(state, pageData) {
     const pageKey = 'gn_page_' + pageData.urlHash;
-    pageData.title = document.title || pageData.url;
+    if (!pageData.title) {
+      pageData.title = document.title || pageData.url;
+    }
     if (!Object.prototype.hasOwnProperty.call(pageData, 'pageNote')) {
       pageData.pageNote = null;
     }
@@ -372,7 +446,314 @@
     }
     latestMeta.updatedAt = new Date().toISOString();
     await storageSet(META_KEY, latestMeta);
-    state.meta = latestMeta;
+    if (state) state.meta = latestMeta;
+    return latestMeta;
+  }
+  
+  async function deletePageAndSyncMeta(urlHash) {
+    await storageRemove('gn_page_' + urlHash);
+    const latestMeta = await loadMeta();
+    delete latestMeta.pages[urlHash];
+    latestMeta.updatedAt = new Date().toISOString();
+    await storageSet(META_KEY, latestMeta);
+    return latestMeta;
+  }
+  
+  async function exportAllData() {
+    const meta = await loadMeta();
+    const keys = await storageListKeys();
+    const pages = {};
+    for (const key of keys) {
+      if (!key.startsWith('gn_page_')) continue;
+      const urlHash = key.slice('gn_page_'.length);
+      const pageData = await storageGet(key, null);
+      if (pageData && typeof pageData === 'object') {
+        if (!Object.prototype.hasOwnProperty.call(pageData, 'pageNote')) {
+          pageData.pageNote = null;
+        }
+        pages[urlHash] = pageData;
+      }
+    }
+    return {
+      schemaVersion: SCHEMA_VERSION,
+      exportedAt: new Date().toISOString(),
+      meta,
+      pages
+    };
+  }
+  
+  function isNewerIso(a, b) {
+    const ta = Date.parse(a || '') || 0;
+    const tb = Date.parse(b || '') || 0;
+    return ta > tb;
+  }
+  
+  async function importAllData(backup, mode) {
+    if (!backup || typeof backup !== 'object' || !backup.pages || typeof backup.pages !== 'object') {
+      throw new Error('バックアップJSONの形式が不正です');
+    }
+    const importMode = mode === 'overwrite' ? 'overwrite' : 'merge';
+  
+    if (importMode === 'overwrite') {
+      const existingKeys = await storageListKeys();
+      for (const key of existingKeys) {
+        if (key.startsWith('gn_page_')) {
+          await storageRemove(key);
+        }
+      }
+      const nextMeta = await saveMeta(backup.meta || deepClone(DEFAULT_META));
+      for (const [urlHash, pageData] of Object.entries(backup.pages)) {
+        if (!pageData || !Array.isArray(pageData.annotations)) continue;
+        const safePage = {
+          schemaVersion: SCHEMA_VERSION,
+          urlHash,
+          url: pageData.url || '',
+          title: pageData.title || pageData.url || urlHash,
+          pageNote: Object.prototype.hasOwnProperty.call(pageData, 'pageNote') ? pageData.pageNote : null,
+          annotations: pageData.annotations
+        };
+        await storageSet('gn_page_' + urlHash, safePage);
+      }
+      await rebuildMetaFromPages(nextMeta);
+      return { mode: 'overwrite', pageCount: Object.keys(backup.pages).length };
+    }
+  
+    // merge モード：ID単位で updatedAt が新しい方を採用
+    const currentMeta = await loadMeta();
+    const inMeta = backup.meta && typeof backup.meta === 'object' ? backup.meta : {};
+  
+    if (Array.isArray(inMeta.highlightPalette)) {
+      const existingHlIds = new Set(currentMeta.highlightPalette.map((c) => c.id));
+      for (const col of inMeta.highlightPalette) {
+        if (col && col.id && !existingHlIds.has(col.id)) {
+          currentMeta.highlightPalette.push(col);
+        }
+      }
+    }
+    if (Array.isArray(inMeta.paperPalette)) {
+      const existingPaperIds = new Set(currentMeta.paperPalette.map((p) => p.id));
+      for (const p of inMeta.paperPalette) {
+        if (p && p.id && !existingPaperIds.has(p.id)) {
+          currentMeta.paperPalette.push(p);
+        }
+      }
+    }
+  
+    let mergedCount = 0;
+    for (const [urlHash, incomingPage] of Object.entries(backup.pages)) {
+      if (!incomingPage || !Array.isArray(incomingPage.annotations)) continue;
+      const existingPage = await loadPageDataByHash(urlHash);
+      if (!existingPage) {
+        const freshPage = {
+          schemaVersion: SCHEMA_VERSION,
+          urlHash,
+          url: incomingPage.url || '',
+          title: incomingPage.title || incomingPage.url || urlHash,
+          pageNote: Object.prototype.hasOwnProperty.call(incomingPage, 'pageNote')
+            ? incomingPage.pageNote
+            : null,
+          annotations: incomingPage.annotations
+        };
+        await storageSet('gn_page_' + urlHash, freshPage);
+        mergedCount++;
+        continue;
+      }
+  
+      const annMap = new Map();
+      for (const ann of existingPage.annotations) {
+        if (ann && ann.id) annMap.set(ann.id, ann);
+      }
+      for (const ann of incomingPage.annotations) {
+        if (!ann || !ann.id) continue;
+        const cur = annMap.get(ann.id);
+        if (!cur || isNewerIso(ann.updatedAt, cur.updatedAt)) {
+          annMap.set(ann.id, ann);
+        }
+      }
+      existingPage.annotations = Array.from(annMap.values());
+      if (!existingPage.url && incomingPage.url) existingPage.url = incomingPage.url;
+      if (!existingPage.title && incomingPage.title) existingPage.title = incomingPage.title;
+      if (!Object.prototype.hasOwnProperty.call(existingPage, 'pageNote')) {
+        existingPage.pageNote = Object.prototype.hasOwnProperty.call(incomingPage, 'pageNote')
+          ? incomingPage.pageNote
+          : null;
+      }
+      await storageSet('gn_page_' + urlHash, existingPage);
+  
+      const prevTags = (currentMeta.pages[urlHash] && currentMeta.pages[urlHash].tags) || [];
+      const inTags = (inMeta.pages && inMeta.pages[urlHash] && inMeta.pages[urlHash].tags) || [];
+      currentMeta.pages[urlHash] = {
+        ...(currentMeta.pages[urlHash] || {}),
+        tags: Array.from(new Set([...prevTags, ...inTags]))
+      };
+      mergedCount++;
+    }
+  
+    await saveMeta(currentMeta);
+    await rebuildMetaFromPages(currentMeta);
+    return { mode: 'merge', pageCount: mergedCount };
+  }
+  
+  async function rebuildMetaFromPages(baseMeta) {
+    const meta = baseMeta ? deepClone(baseMeta) : await loadMeta();
+    const prevPages = meta.pages && typeof meta.pages === 'object' ? meta.pages : {};
+    const nextPages = {};
+    const keys = await storageListKeys();
+  
+    for (const key of keys) {
+      if (!key.startsWith('gn_page_')) continue;
+      const urlHash = key.slice('gn_page_'.length);
+      const pageData = await storageGet(key, null);
+      if (!pageData || !Array.isArray(pageData.annotations)) continue;
+      if (pageData.annotations.length === 0 && !pageData.pageNote) continue;
+  
+      const prevEntry = prevPages[urlHash] || {};
+      let latestUpdated = prevEntry.updatedAt || '';
+      for (const ann of pageData.annotations) {
+        if (ann && ann.updatedAt && isNewerIso(ann.updatedAt, latestUpdated)) {
+          latestUpdated = ann.updatedAt;
+        }
+      }
+      nextPages[urlHash] = {
+        url: pageData.url || prevEntry.url || '',
+        title: pageData.title || prevEntry.title || pageData.url || urlHash,
+        tags: Array.isArray(prevEntry.tags) ? prevEntry.tags : [],
+        annotationCount: pageData.annotations.length,
+        hasHandwriting: pageData.annotations.some((a) => noteHasHandwriting(a.note)),
+        updatedAt: latestUpdated || new Date().toISOString()
+      };
+    }
+  
+    meta.pages = nextPages;
+    meta.updatedAt = new Date().toISOString();
+    await storageSet(META_KEY, meta);
+    return meta;
+  }
+  
+  async function setJumpIntent(payload) {
+    const intent = {
+      targetUrlHash: (payload && payload.targetUrlHash) || null,
+      annotationId: (payload && payload.annotationId) || null,
+      createdAt: Date.now()
+    };
+    await storageSet(JUMP_KEY, intent);
+    return intent;
+  }
+
+  // --- src/bridge.js ---
+  const BRIDGE_CHANNEL = 'gn-sticky-bridge';
+  
+  // 許可オリジン：GitHub Pages および ローカル開発サーバーのみ
+  function isAllowedBridgeOrigin(origin) {
+    if (!origin || typeof origin !== 'string') return false;
+    if (origin === 'https://itigopafhe.github.io') return true;
+    try {
+      const u = new URL(origin);
+      if (u.protocol === 'http:' && (u.hostname === 'localhost' || u.hostname === '127.0.0.1')) {
+        return true;
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  }
+  
+  function isManagerPage() {
+    if (document.querySelector('meta[name="gn-manager-app"]')) return true;
+    const path = (location.pathname || '').toLowerCase();
+    return path.endsWith('/manager.html') || path.endsWith('/manager');
+  }
+  
+  function startBridgeListener(buildInfo) {
+    if (window.__gnBridgeStarted) return;
+    window.__gnBridgeStarted = true;
+  
+    window.addEventListener('message', async (event) => {
+      // セキュリティ検証：同一ウィンドウかつ許可オリジンのみ応答
+      if (event.source !== window) return;
+      if (!isAllowedBridgeOrigin(event.origin)) return;
+  
+      const msg = event.data;
+      if (
+        !msg ||
+        typeof msg !== 'object' ||
+        msg.channel !== BRIDGE_CHANNEL ||
+        msg.direction !== 'request' ||
+        typeof msg.requestId !== 'string' ||
+        typeof msg.type !== 'string'
+      ) {
+        return;
+      }
+  
+      const reply = (ok, payload, errorMessage) => {
+        window.postMessage(
+          {
+            channel: BRIDGE_CHANNEL,
+            direction: 'response',
+            requestId: msg.requestId,
+            type: msg.type,
+            ok,
+            payload: ok ? payload : null,
+            error: ok ? null : String(errorMessage || 'Unknown error')
+          },
+          event.origin
+        );
+      };
+  
+      try {
+        const params = msg.payload || {};
+        switch (msg.type) {
+          case 'PING':
+            reply(true, {
+              version: buildInfo.version,
+              buildTime: buildInfo.buildTime,
+              storageMode: getStorageMode()
+            });
+            break;
+          case 'GET_META':
+            reply(true, await loadMeta());
+            break;
+          case 'SAVE_META':
+            reply(true, await saveMeta(params.meta || params));
+            break;
+          case 'GET_PAGE': {
+            if (!params.urlHash) throw new Error('urlHash が指定されていません');
+            reply(true, await loadPageDataByHash(params.urlHash));
+            break;
+          }
+          case 'SAVE_PAGE': {
+            if (!params.pageData || !params.pageData.urlHash) {
+              throw new Error('pageData.urlHash が指定されていません');
+            }
+            const meta = await savePageAndSyncMeta(null, params.pageData);
+            reply(true, { pageData: params.pageData, meta });
+            break;
+          }
+          case 'DELETE_PAGE': {
+            if (!params.urlHash) throw new Error('urlHash が指定されていません');
+            const meta = await deletePageAndSyncMeta(params.urlHash);
+            reply(true, { meta });
+            break;
+          }
+          case 'EXPORT_ALL':
+            reply(true, await exportAllData());
+            break;
+          case 'IMPORT_ALL':
+            reply(true, await importAllData(params.backup, params.mode));
+            break;
+          case 'REBUILD_META':
+            reply(true, await rebuildMetaFromPages());
+            break;
+          case 'SET_JUMP_INTENT':
+            reply(true, await setJumpIntent(params));
+            break;
+          default:
+            reply(false, null, '未対応のリクエスト種別です: ' + msg.type);
+        }
+      } catch (err) {
+        reply(false, null, err && err.message ? err.message : String(err));
+      }
+    });
   }
 
   // --- src/styles.js ---
@@ -1161,6 +1542,25 @@
       flex-direction: column;
       gap: 2px;
       min-width: 0;
+    }
+    .gn-list-head-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .gn-manager-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 7px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1d4ed8;
+      font-size: 11px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
     }
     .gn-build-meta {
       font-size: 10px;
@@ -3519,6 +3919,17 @@
   
     head.appendChild(titleWrap);
   
+    const headActions = document.createElement('div');
+    headActions.className = 'gn-list-head-actions';
+  
+    const managerLink = document.createElement('a');
+    managerLink.className = 'gn-manager-link';
+    managerLink.href = 'https://itigopafhe.github.io/site-highlighter/manager.html';
+    managerLink.target = '_blank';
+    managerLink.rel = 'noopener noreferrer';
+    managerLink.textContent = '管理サイトを開く';
+    headActions.appendChild(managerLink);
+  
     const closeBtn = document.createElement('button');
     closeBtn.className = 'gn-icon-btn';
     closeBtn.textContent = '×';
@@ -3527,7 +3938,9 @@
       state.isListOpen = false;
       listModal.classList.remove('open');
     });
-    head.appendChild(closeBtn);
+    headActions.appendChild(closeBtn);
+  
+    head.appendChild(headActions);
     listModal.appendChild(head);
   
     const controls = document.createElement('div');
@@ -3756,6 +4169,12 @@
       version: typeof __GN_VERSION__ !== 'undefined' ? __GN_VERSION__ : '0.2.0-dev',
       buildTime: typeof __GN_BUILD_TIME__ !== 'undefined' ? __GN_BUILD_TIME__ : 'dev'
     };
+  
+    // 管理用サイトではブリッジ応答モードで起動し、記事用UIはマウントしない
+    startBridgeListener(buildInfo);
+    if (isManagerPage()) {
+      return;
+    }
   
     const state = createAppState();
   

@@ -784,6 +784,25 @@ export const UI_STYLES = `
     gap: 2px;
     min-width: 0;
   }
+  .gn-list-head-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .gn-manager-link {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 8px;
+    border-radius: 7px;
+    border: 1px solid #bfdbfe;
+    background: #eff6ff;
+    color: #1d4ed8;
+    font-size: 11px;
+    font-weight: 700;
+    text-decoration: none;
+    white-space: nowrap;
+  }
   .gn-build-meta {
     font-size: 10px;
     font-weight: 500;

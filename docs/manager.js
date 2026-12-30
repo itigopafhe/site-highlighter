@@ -1,0 +1,1495 @@
+(() => {
+  'use strict';
+
+  const BRIDGE_CHANNEL = 'gn-sticky-bridge';
+  const META_KEY = 'gn_meta_v1';
+  const JUMP_KEY = 'gn_jump_intent';
+  const SCHEMA_VERSION = 1;
+  const PING_TIMEOUT_MS = 700;
+
+  const DEFAULT_META = {
+    schemaVersion: SCHEMA_VERSION,
+    highlightPalette: [
+      { id: 'hl-yellow', label: '黄', hex: '#FFE600', alpha: 0.38 },
+      { id: 'hl-red', label: '赤', hex: '#FF4D4F', alpha: 0.32 },
+      { id: 'hl-blue', label: '青', hex: '#2F9BFF', alpha: 0.30 },
+      { id: 'hl-green', label: '緑', hex: '#2EC971', alpha: 0.32 }
+    ],
+    paperPalette: [
+      { id: 'paper-cream', label: 'クリーム', bgHex: '#FFF9D6', lineHex: '#E8DCB0' },
+      { id: 'paper-blue', label: 'ペールブルー', bgHex: '#EAF4FF', lineHex: '#C8DDF5' },
+      { id: 'paper-pink', label: 'ペールピンク', bgHex: '#FCECF2', lineHex: '#E9CAD6' },
+      { id: 'paper-white', label: 'ホワイト', bgHex: '#FFFFFF', lineHex: '#E2E8F0' }
+    ],
+    settings: {
+      defaultHighlightColorId: 'hl-yellow',
+      defaultPaperColorId: 'paper-cream',
+      defaultPattern: 'grid',
+      defaultFingerDraw: true,
+      penAutoHighlight: true,
+      defaultPenColor: '#1E293B',
+      defaultPenWidth: 2.5
+    },
+    pages: {},
+    updatedAt: new Date().toISOString()
+  };
+
+  const FILTERS = [
+    { id: 'all', label: 'すべて' },
+    { id: 'marker', label: 'マーカー' },
+    { id: 'sticky', label: '付箋' },
+    { id: 'handwriting', label: '手書き' }
+  ];
+
+  const state = {
+    connected: false,
+    bridgeInfo: null,
+    meta: null,
+    selectedTag: '',
+    sortBy: 'updated',
+    selectedUrlHash: null,
+    selectedPage: null,
+    detailFilter: 'all',
+    searchQuery: '',
+    searchFilter: 'all',
+    allPagesCache: null,
+    pendingImportData: null,
+    editingAnnId: null,
+    confirmDeleteAnnId: null,
+    confirmDeletePage: false
+  };
+
+  const pendingRequests = new Map();
+  let reqSeq = 0;
+
+  // =========================================================
+  // 共通ユーティリティ
+  // =========================================================
+  function deepClone(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function genId(prefix) {
+    return prefix + '_' + Math.random().toString(36).slice(2, 8) + Date.now().toString(36).slice(-4);
+  }
+
+  function normalizeSearchText(text) {
+    return String(text || '').normalize('NFKC').toLowerCase();
+  }
+
+  function splitSearchTerms(query) {
+    return normalizeSearchText(query)
+      .split(/[\s\u3000]+/)
+      .filter(Boolean);
+  }
+
+  function noteHasHandwriting(note) {
+    return Boolean(
+      note &&
+        note.handwriting &&
+        Array.isArray(note.handwriting.strokes) &&
+        note.handwriting.strokes.length > 0
+    );
+  }
+
+  function isMarkerAnn(ann) {
+    return Boolean(ann && ann.targetType === 'range' && ann.colorId);
+  }
+
+  function matchesFilter(ann, filterId) {
+    if (filterId === 'marker') return isMarkerAnn(ann);
+    if (filterId === 'sticky') return Boolean(ann && ann.note);
+    if (filterId === 'handwriting') return noteHasHandwriting(ann && ann.note);
+    return true;
+  }
+
+  function formatDateShort(iso) {
+    if (!iso) return '—';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return '—';
+    const yyyy = d.getFullYear();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return yyyy + '/' + mm + '/' + dd;
+  }
+
+  function getDomain(url) {
+    if (!url) return '';
+    try {
+      return new URL(url).hostname;
+    } catch {
+      return '';
+    }
+  }
+
+  function isNewerIso(a, b) {
+    return (Date.parse(a || '') || 0) > (Date.parse(b || '') || 0);
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = document.getElementById('mgr-toast');
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2400);
+  }
+
+  function getHighlightColor(colorId) {
+    const list = (state.meta && state.meta.highlightPalette) || DEFAULT_META.highlightPalette;
+    return list.find((c) => c.id === colorId) || list[0] || DEFAULT_META.highlightPalette[0];
+  }
+
+  function getPaperColor(paperId) {
+    const list = (state.meta && state.meta.paperPalette) || DEFAULT_META.paperPalette;
+    return list.find((p) => p.id === paperId) || list[0] || DEFAULT_META.paperPalette[0];
+  }
+
+  function safeHttpUrl(raw) {
+    if (!raw || typeof raw !== 'string') return '';
+    try {
+      const u = new URL(raw);
+      return u.protocol === 'http:' || u.protocol === 'https:' ? u.href : '';
+    } catch {
+      return '';
+    }
+  }
+
+  // =========================================================
+  // postMessage ブリッジクライアント ＋ localStorage フォールバック
+  // =========================================================
+  window.addEventListener('message', (event) => {
+    if (event.source !== window) return;
+    if (event.origin !== location.origin) return;
+    const msg = event.data;
+    if (
+      !msg ||
+      typeof msg !== 'object' ||
+      msg.channel !== BRIDGE_CHANNEL ||
+      msg.direction !== 'response' ||
+      typeof msg.requestId !== 'string'
+    ) {
+      return;
+    }
+    const entry = pendingRequests.get(msg.requestId);
+    if (!entry) return;
+    pendingRequests.delete(msg.requestId);
+    clearTimeout(entry.timer);
+    if (msg.ok) {
+      entry.resolve(msg.payload);
+    } else {
+      entry.reject(new Error(msg.error || 'ブリッジエラー'));
+    }
+  });
+
+  function sendBridgeRequest(type, payload, timeoutMs = 4000) {
+    return new Promise((resolve, reject) => {
+      const requestId = 'req_' + ++reqSeq + '_' + Date.now();
+      const timer = setTimeout(() => {
+        pendingRequests.delete(requestId);
+        reject(new Error('timeout'));
+      }, timeoutMs);
+      pendingRequests.set(requestId, { resolve, reject, timer });
+      window.postMessage(
+        {
+          channel: BRIDGE_CHANNEL,
+          direction: 'request',
+          requestId,
+          type,
+          payload: payload || {}
+        },
+        location.origin
+      );
+    });
+  }
+
+  // localStorage フォールバック層
+  function lsGet(key, fallback) {
+    try {
+      const raw = localStorage.getItem('__gn_' + key);
+      return raw ? JSON.parse(raw) : fallback;
+    } catch {
+      return fallback;
+    }
+  }
+
+  function lsSet(key, val) {
+    localStorage.setItem('__gn_' + key, JSON.stringify(val));
+  }
+
+  function lsRemove(key) {
+    localStorage.removeItem('__gn_' + key);
+  }
+
+  function lsListKeys() {
+    const keys = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('__gn_')) keys.push(k.slice(5));
+    }
+    return keys;
+  }
+
+  function lsLoadMeta() {
+    const saved = lsGet(META_KEY, null);
+    if (!saved || typeof saved !== 'object') {
+      const fresh = deepClone(DEFAULT_META);
+      lsSet(META_KEY, fresh);
+      return fresh;
+    }
+    return {
+      ...deepClone(DEFAULT_META),
+      ...saved,
+      settings: { ...DEFAULT_META.settings, ...(saved.settings || {}) },
+      highlightPalette: Array.isArray(saved.highlightPalette)
+        ? saved.highlightPalette
+        : deepClone(DEFAULT_META.highlightPalette),
+      paperPalette: Array.isArray(saved.paperPalette)
+        ? saved.paperPalette
+        : deepClone(DEFAULT_META.paperPalette),
+      pages: saved.pages && typeof saved.pages === 'object' ? saved.pages : {}
+    };
+  }
+
+  function lsSaveMeta(nextMeta) {
+    const safe = {
+      ...deepClone(DEFAULT_META),
+      ...(nextMeta || {}),
+      schemaVersion: SCHEMA_VERSION,
+      pages: (nextMeta && nextMeta.pages) || {},
+      updatedAt: new Date().toISOString()
+    };
+    lsSet(META_KEY, safe);
+    return safe;
+  }
+
+  function lsRebuildMeta(baseMeta) {
+    const meta = baseMeta ? deepClone(baseMeta) : lsLoadMeta();
+    const prevPages = meta.pages || {};
+    const nextPages = {};
+    for (const key of lsListKeys()) {
+      if (!key.startsWith('gn_page_')) continue;
+      const urlHash = key.slice('gn_page_'.length);
+      const pageData = lsGet(key, null);
+      if (!pageData || !Array.isArray(pageData.annotations)) continue;
+      if (pageData.annotations.length === 0 && !pageData.pageNote) continue;
+      const prevEntry = prevPages[urlHash] || {};
+      let latest = prevEntry.updatedAt || '';
+      for (const ann of pageData.annotations) {
+        if (ann && ann.updatedAt && isNewerIso(ann.updatedAt, latest)) latest = ann.updatedAt;
+      }
+      nextPages[urlHash] = {
+        url: pageData.url || prevEntry.url || '',
+        title: pageData.title || prevEntry.title || pageData.url || urlHash,
+        tags: Array.isArray(prevEntry.tags) ? prevEntry.tags : [],
+        annotationCount: pageData.annotations.length,
+        hasHandwriting: pageData.annotations.some((a) => noteHasHandwriting(a.note)),
+        updatedAt: latest || new Date().toISOString()
+      };
+    }
+    meta.pages = nextPages;
+    meta.updatedAt = new Date().toISOString();
+    lsSet(META_KEY, meta);
+    return meta;
+  }
+
+  const api = {
+    async ping() {
+      try {
+        const info = await sendBridgeRequest('PING', {}, PING_TIMEOUT_MS);
+        state.connected = true;
+        state.bridgeInfo = info;
+      } catch {
+        state.connected = false;
+        state.bridgeInfo = null;
+      }
+    },
+    async getMeta() {
+      if (state.connected) return await sendBridgeRequest('GET_META');
+      return lsLoadMeta();
+    },
+    async saveMeta(meta) {
+      if (state.connected) return await sendBridgeRequest('SAVE_META', { meta });
+      return lsSaveMeta(meta);
+    },
+    async getPage(urlHash) {
+      if (state.connected) return await sendBridgeRequest('GET_PAGE', { urlHash });
+      return lsGet('gn_page_' + urlHash, null);
+    },
+    async savePage(pageData) {
+      if (state.connected) {
+        return await sendBridgeRequest('SAVE_PAGE', { pageData });
+      }
+      lsSet('gn_page_' + pageData.urlHash, pageData);
+      const meta = lsLoadMeta();
+      if (pageData.annotations.length === 0 && !pageData.pageNote) {
+        delete meta.pages[pageData.urlHash];
+      } else {
+        const prevTags = (meta.pages[pageData.urlHash] && meta.pages[pageData.urlHash].tags) || [];
+        meta.pages[pageData.urlHash] = {
+          url: pageData.url || '',
+          title: pageData.title || pageData.url || pageData.urlHash,
+          tags: prevTags,
+          annotationCount: pageData.annotations.length,
+          hasHandwriting: pageData.annotations.some((a) => noteHasHandwriting(a.note)),
+          updatedAt: new Date().toISOString()
+        };
+      }
+      lsSaveMeta(meta);
+      return { pageData, meta };
+    },
+    async deletePage(urlHash) {
+      if (state.connected) return await sendBridgeRequest('DELETE_PAGE', { urlHash });
+      lsRemove('gn_page_' + urlHash);
+      const meta = lsLoadMeta();
+      delete meta.pages[urlHash];
+      lsSaveMeta(meta);
+      return { meta };
+    },
+    async exportAll() {
+      if (state.connected) return await sendBridgeRequest('EXPORT_ALL');
+      const meta = lsLoadMeta();
+      const pages = {};
+      for (const key of lsListKeys()) {
+        if (!key.startsWith('gn_page_')) continue;
+        const hash = key.slice('gn_page_'.length);
+        const pd = lsGet(key, null);
+        if (pd && typeof pd === 'object') pages[hash] = pd;
+      }
+      return {
+        schemaVersion: SCHEMA_VERSION,
+        exportedAt: new Date().toISOString(),
+        meta,
+        pages
+      };
+    },
+    async importAll(backup, mode) {
+      if (state.connected) {
+        return await sendBridgeRequest('IMPORT_ALL', { backup, mode });
+      }
+      if (!backup || !backup.pages || typeof backup.pages !== 'object') {
+        throw new Error('バックアップJSONの形式が不正です');
+      }
+      if (mode === 'overwrite') {
+        for (const k of lsListKeys()) {
+          if (k.startsWith('gn_page_')) lsRemove(k);
+        }
+        const m = lsSaveMeta(backup.meta || deepClone(DEFAULT_META));
+        for (const [hash, pd] of Object.entries(backup.pages)) {
+          if (pd && Array.isArray(pd.annotations)) {
+            lsSet('gn_page_' + hash, { ...pd, urlHash: hash });
+          }
+        }
+        lsRebuildMeta(m);
+        return { mode: 'overwrite', pageCount: Object.keys(backup.pages).length };
+      }
+      const curMeta = lsLoadMeta();
+      let count = 0;
+      for (const [hash, inPage] of Object.entries(backup.pages)) {
+        if (!inPage || !Array.isArray(inPage.annotations)) continue;
+        const ex = lsGet('gn_page_' + hash, null);
+        if (!ex) {
+          lsSet('gn_page_' + hash, { ...inPage, urlHash: hash });
+        } else {
+          const map = new Map();
+          for (const a of ex.annotations) if (a && a.id) map.set(a.id, a);
+          for (const a of inPage.annotations) {
+            if (!a || !a.id) continue;
+            const c = map.get(a.id);
+            if (!c || isNewerIso(a.updatedAt, c.updatedAt)) map.set(a.id, a);
+          }
+          ex.annotations = Array.from(map.values());
+          lsSet('gn_page_' + hash, ex);
+        }
+        count++;
+      }
+      lsRebuildMeta(curMeta);
+      return { mode: 'merge', pageCount: count };
+    },
+    async rebuildMeta() {
+      if (state.connected) return await sendBridgeRequest('REBUILD_META');
+      return lsRebuildMeta();
+    },
+    async setJumpIntent(targetUrlHash, annotationId) {
+      const payload = { targetUrlHash, annotationId };
+      if (state.connected) return await sendBridgeRequest('SET_JUMP_INTENT', payload);
+      lsSet(JUMP_KEY, { ...payload, createdAt: Date.now() });
+      return payload;
+    }
+  };
+
+  // =========================================================
+  // 共通描画ヘルパー（XSS対策：すべてDOM API / textContent）
+  // =========================================================
+  function createFilterSeg(activeId, onChange) {
+    const seg = document.createElement('div');
+    seg.className = 'mgr-seg';
+    for (const f of FILTERS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mgr-seg-btn' + (activeId === f.id ? ' active' : '');
+      btn.textContent = f.label;
+      btn.setAttribute('aria-pressed', activeId === f.id ? 'true' : 'false');
+      btn.addEventListener('click', () => onChange(f.id));
+      seg.appendChild(btn);
+    }
+    return seg;
+  }
+
+  function createTypePills(ann) {
+    const wrap = document.createElement('div');
+    wrap.className = 'mgr-ann-meta';
+    const isMarker = isMarkerAnn(ann);
+    const hasNote = Boolean(ann.note);
+    const hasHw = noteHasHandwriting(ann.note);
+
+    if (isMarker) {
+      const col = getHighlightColor(ann.colorId);
+      const dot = document.createElement('span');
+      dot.className = 'mgr-color-dot';
+      dot.style.backgroundColor = col.hex;
+      dot.title = col.label;
+      wrap.appendChild(dot);
+
+      const mPill = document.createElement('span');
+      mPill.className = 'mgr-type-pill marker';
+      mPill.textContent = 'マーカー';
+      wrap.appendChild(mPill);
+
+      if (hasNote) {
+        const sPill = document.createElement('span');
+        sPill.className = 'mgr-type-pill sticky';
+        sPill.textContent = '付箋';
+        wrap.appendChild(sPill);
+      }
+    } else {
+      const bPill = document.createElement('span');
+      bPill.className = 'mgr-type-pill block';
+      bPill.textContent = '付箋のみ';
+      wrap.appendChild(bPill);
+    }
+
+    if (hasHw) {
+      const hPill = document.createElement('span');
+      hPill.className = 'mgr-type-pill hw';
+      hPill.textContent = '手書き';
+      wrap.appendChild(hPill);
+    }
+
+    if (ann.updatedAt) {
+      const dt = document.createElement('span');
+      dt.className = 'mgr-muted-sm';
+      dt.textContent = formatDateShort(ann.updatedAt);
+      wrap.appendChild(dt);
+    }
+    return wrap;
+  }
+
+  function applyPaperPattern(el, paper, pattern) {
+    el.style.backgroundColor = paper.bgHex || '#FFF9D6';
+    const line = paper.lineHex || '#E8DCB0';
+    if (pattern === 'grid') {
+      el.style.backgroundImage =
+        'linear-gradient(' +
+        line +
+        ' 1px, transparent 1px), linear-gradient(90deg, ' +
+        line +
+        ' 1px, transparent 1px)';
+      el.style.backgroundSize = '12px 12px';
+    } else if (pattern === 'dot') {
+      el.style.backgroundImage = 'radial-gradient(' + line + ' 1.1px, transparent 1.1px)';
+      el.style.backgroundSize = '12px 12px';
+    } else if (pattern === 'ruled') {
+      el.style.backgroundImage = 'linear-gradient(' + line + ' 1px, transparent 1px)';
+      el.style.backgroundSize = '100% 14px';
+    } else {
+      el.style.backgroundImage = 'none';
+    }
+  }
+
+  function createHandwritingThumbnail(note) {
+    const thumb = document.createElement('div');
+    thumb.className = 'mgr-hw-thumb';
+    const paper = getPaperColor(note && note.paperColorId);
+    const pattern = (note && note.pattern) || 'grid';
+    applyPaperPattern(thumb, paper, pattern);
+
+    const ns = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(ns, 'svg');
+    svg.setAttribute('viewBox', '0 0 500 500');
+
+    const strokes = (note && note.handwriting && note.handwriting.strokes) || [];
+    for (const stroke of strokes) {
+      if (!stroke || !Array.isArray(stroke.points) || stroke.points.length === 0) continue;
+      const pts = stroke.points;
+      const d = pts
+        .map((p, i) => (i === 0 ? 'M' : 'L') + Number(p.x || 0).toFixed(1) + ',' + Number(p.y || 0).toFixed(1))
+        .join(' ');
+      const path = document.createElementNS(ns, 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', stroke.color || '#1E293B');
+      path.setAttribute('stroke-width', String(stroke.width || 2.5));
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      if (stroke.tool === 'highlighter') {
+        path.setAttribute('stroke-opacity', '0.35');
+      }
+      svg.appendChild(path);
+    }
+
+    thumb.appendChild(svg);
+    return thumb;
+  }
+
+  function getAnnotationExcerpt(ann) {
+    if (ann.targetType === 'range' && ann.anchor && ann.anchor.exact) {
+      return ann.anchor.exact;
+    }
+    if (ann.targetType === 'block' && ann.anchor) {
+      const prefix = ann.anchor.headingText ? '§ ' + ann.anchor.headingText + ' / ' : '';
+      return prefix + (ann.anchor.headText || '（段落）');
+    }
+    return '';
+  }
+
+  async function jumpToOriginalArticle(pageUrl, urlHash, annId) {
+    await api.setJumpIntent(urlHash, annId);
+    const safeUrl = safeHttpUrl(pageUrl);
+    if (safeUrl) {
+      window.open(safeUrl, '_blank', 'noopener,noreferrer');
+    } else {
+      showToast('元記事のURLが無効です');
+    }
+  }
+
+  // =========================================================
+  // タブ1：ライブラリ描画
+  // =========================================================
+  function collectAllTags() {
+    const pages = (state.meta && state.meta.pages) || {};
+    const set = new Set();
+    for (const entry of Object.values(pages)) {
+      if (entry && Array.isArray(entry.tags)) {
+        for (const t of entry.tags) if (t) set.add(t);
+      }
+    }
+    return Array.from(set).sort();
+  }
+
+  function renderLibraryList() {
+    const listEl = document.getElementById('lib-article-list');
+    const chipsEl = document.getElementById('lib-tag-chips');
+    const countEl = document.getElementById('lib-count');
+    const layoutEl = document.getElementById('library-layout');
+
+    layoutEl.classList.toggle('has-selection', Boolean(state.selectedUrlHash));
+
+    // タグ絞り込みチップ
+    chipsEl.textContent = '';
+    const allTags = collectAllTags();
+    if (allTags.length > 0) {
+      const allBtn = document.createElement('button');
+      allBtn.type = 'button';
+      allBtn.className = 'mgr-chip' + (state.selectedTag === '' ? ' active' : '');
+      allBtn.textContent = 'すべて';
+      allBtn.addEventListener('click', () => {
+        state.selectedTag = '';
+        renderLibraryList();
+      });
+      chipsEl.appendChild(allBtn);
+
+      for (const tag of allTags) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'mgr-chip' + (state.selectedTag === tag ? ' active' : '');
+        b.textContent = '#' + tag;
+        b.addEventListener('click', () => {
+          state.selectedTag = state.selectedTag === tag ? '' : tag;
+          renderLibraryList();
+        });
+        chipsEl.appendChild(b);
+      }
+    }
+
+    const pages = (state.meta && state.meta.pages) || {};
+    let entries = Object.entries(pages);
+    if (state.selectedTag) {
+      entries = entries.filter(([, p]) => Array.isArray(p.tags) && p.tags.includes(state.selectedTag));
+    }
+
+    entries.sort((a, b) => {
+      if (state.sortBy === 'count') {
+        return (b[1].annotationCount || 0) - (a[1].annotationCount || 0);
+      }
+      return (Date.parse(b[1].updatedAt || '') || 0) - (Date.parse(a[1].updatedAt || '') || 0);
+    });
+
+    countEl.textContent = entries.length + ' 記事';
+    listEl.textContent = '';
+
+    if (entries.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'mgr-empty-state';
+      empty.textContent = '保存されている記事はまだありません。';
+      listEl.appendChild(empty);
+      return;
+    }
+
+    for (const [urlHash, entry] of entries) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'mgr-article-card' + (state.selectedUrlHash === urlHash ? ' selected' : '');
+      card.addEventListener('click', () => selectArticle(urlHash));
+
+      const title = document.createElement('div');
+      title.className = 'mgr-article-title';
+      title.textContent = entry.title || entry.url || urlHash;
+      card.appendChild(title);
+
+      const meta = document.createElement('div');
+      meta.className = 'mgr-article-meta';
+
+      const dom = getDomain(entry.url);
+      if (dom) {
+        const dSpan = document.createElement('span');
+        dSpan.textContent = dom;
+        meta.appendChild(dSpan);
+      }
+
+      const cSpan = document.createElement('span');
+      cSpan.textContent = (entry.annotationCount || 0) + ' 件';
+      meta.appendChild(cSpan);
+
+      if (entry.hasHandwriting) {
+        const hw = document.createElement('span');
+        hw.className = 'mgr-type-pill hw';
+        hw.textContent = '手書き';
+        meta.appendChild(hw);
+      }
+
+      const uSpan = document.createElement('span');
+      uSpan.textContent = formatDateShort(entry.updatedAt);
+      meta.appendChild(uSpan);
+
+      card.appendChild(meta);
+
+      if (Array.isArray(entry.tags) && entry.tags.length > 0) {
+        const tagRow = document.createElement('div');
+        tagRow.className = 'mgr-article-meta';
+        for (const t of entry.tags) {
+          const pill = document.createElement('span');
+          pill.className = 'mgr-tag-pill';
+          pill.textContent = '#' + t;
+          tagRow.appendChild(pill);
+        }
+        card.appendChild(tagRow);
+      }
+
+      listEl.appendChild(card);
+    }
+  }
+
+  async function selectArticle(urlHash) {
+    state.selectedUrlHash = urlHash;
+    state.editingAnnId = null;
+    state.confirmDeleteAnnId = null;
+    state.confirmDeletePage = false;
+    state.selectedPage = await api.getPage(urlHash);
+    renderLibraryList();
+    renderLibraryDetail();
+  }
+
+  function renderLibraryDetail() {
+    const emptyEl = document.getElementById('lib-detail-empty');
+    const contentEl = document.getElementById('lib-detail-content');
+    const urlHash = state.selectedUrlHash;
+    const entry = urlHash && state.meta && state.meta.pages ? state.meta.pages[urlHash] : null;
+    const pageData = state.selectedPage;
+
+    if (!urlHash || !entry || !pageData) {
+      emptyEl.classList.remove('hidden');
+      contentEl.classList.add('hidden');
+      contentEl.textContent = '';
+      return;
+    }
+
+    emptyEl.classList.add('hidden');
+    contentEl.classList.remove('hidden');
+    contentEl.textContent = '';
+
+    // 詳細ヘッダー
+    const head = document.createElement('div');
+    head.className = 'mgr-detail-head';
+
+    const topRow = document.createElement('div');
+    topRow.className = 'mgr-detail-top-row';
+
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'mgr-btn sm mgr-mobile-back';
+    backBtn.textContent = '← 記事一覧';
+    backBtn.addEventListener('click', () => {
+      state.selectedUrlHash = null;
+      state.selectedPage = null;
+      renderLibraryList();
+      renderLibraryDetail();
+    });
+    topRow.appendChild(backBtn);
+
+    const actions = document.createElement('div');
+    actions.className = 'mgr-inline-actions';
+
+    const safeUrl = safeHttpUrl(pageData.url || entry.url);
+    if (safeUrl) {
+      const openLink = document.createElement('a');
+      openLink.href = safeUrl;
+      openLink.target = '_blank';
+      openLink.rel = 'noopener noreferrer';
+      openLink.className = 'mgr-btn sm primary';
+      openLink.textContent = '元記事を開く';
+      actions.appendChild(openLink);
+    }
+
+    const delPageBtn = document.createElement('button');
+    delPageBtn.type = 'button';
+    delPageBtn.className = 'mgr-btn sm danger';
+    delPageBtn.textContent = 'この記事を削除';
+    delPageBtn.addEventListener('click', () => {
+      state.confirmDeletePage = !state.confirmDeletePage;
+      renderLibraryDetail();
+    });
+    actions.appendChild(delPageBtn);
+
+    topRow.appendChild(actions);
+    head.appendChild(topRow);
+
+    if (state.confirmDeletePage) {
+      const bar = document.createElement('div');
+      bar.className = 'mgr-confirm-bar';
+      const txt = document.createElement('span');
+      txt.textContent = 'この記事の全注釈（' + pageData.annotations.length + '件）を削除しますか？';
+      bar.appendChild(txt);
+      const btns = document.createElement('div');
+      btns.className = 'mgr-inline-actions';
+      const yes = document.createElement('button');
+      yes.type = 'button';
+      yes.className = 'mgr-btn sm danger solid';
+      yes.textContent = '削除する';
+      yes.addEventListener('click', async () => {
+        const res = await api.deletePage(urlHash);
+        state.meta = res.meta;
+        state.selectedUrlHash = null;
+        state.selectedPage = null;
+        state.confirmDeletePage = false;
+        state.allPagesCache = null;
+        renderLibraryList();
+        renderLibraryDetail();
+        showToast('記事データを削除しました');
+      });
+      const no = document.createElement('button');
+      no.type = 'button';
+      no.className = 'mgr-btn sm';
+      no.textContent = 'キャンセル';
+      no.addEventListener('click', () => {
+        state.confirmDeletePage = false;
+        renderLibraryDetail();
+      });
+      btns.appendChild(yes);
+      btns.appendChild(no);
+      bar.appendChild(btns);
+      head.appendChild(bar);
+    }
+
+    const title = document.createElement('h2');
+    title.className = 'mgr-detail-title';
+    title.textContent = pageData.title || entry.title || urlHash;
+    head.appendChild(title);
+
+    // タグ追加・削除
+    const tagEditor = document.createElement('div');
+    tagEditor.className = 'mgr-tag-editor';
+    const tags = Array.isArray(entry.tags) ? entry.tags : [];
+    for (const t of tags) {
+      const pill = document.createElement('span');
+      pill.className = 'mgr-tag-pill';
+      const label = document.createElement('span');
+      label.textContent = '#' + t;
+      pill.appendChild(label);
+      const rm = document.createElement('button');
+      rm.type = 'button';
+      rm.className = 'mgr-tag-remove';
+      rm.textContent = '×';
+      rm.setAttribute('aria-label', t + 'を削除');
+      rm.addEventListener('click', async () => {
+        entry.tags = tags.filter((x) => x !== t);
+        state.meta = await api.saveMeta(state.meta);
+        renderLibraryList();
+        renderLibraryDetail();
+      });
+      pill.appendChild(rm);
+      tagEditor.appendChild(pill);
+    }
+
+    const tagInput = document.createElement('input');
+    tagInput.type = 'text';
+    tagInput.className = 'mgr-tag-input';
+    tagInput.placeholder = 'タグを追加...';
+    const addTag = async () => {
+      const v = tagInput.value.trim().replace(/^#+/, '');
+      if (!v) return;
+      if (!Array.isArray(entry.tags)) entry.tags = [];
+      if (!entry.tags.includes(v)) {
+        entry.tags.push(v);
+        state.meta = await api.saveMeta(state.meta);
+        renderLibraryList();
+        renderLibraryDetail();
+      } else {
+        tagInput.value = '';
+      }
+    };
+    tagInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        addTag();
+      }
+    });
+    const addTagBtn = document.createElement('button');
+    addTagBtn.type = 'button';
+    addTagBtn.className = 'mgr-btn sm';
+    addTagBtn.textContent = '追加';
+    addTagBtn.addEventListener('click', addTag);
+
+    tagEditor.appendChild(tagInput);
+    tagEditor.appendChild(addTagBtn);
+    head.appendChild(tagEditor);
+
+    // 4択フィルタ
+    head.appendChild(
+      createFilterSeg(state.detailFilter, (nextId) => {
+        state.detailFilter = nextId;
+        renderLibraryDetail();
+      })
+    );
+    contentEl.appendChild(head);
+
+    // 注釈カード一覧
+    const grid = document.createElement('div');
+    grid.className = 'mgr-ann-grid';
+    const filtered = pageData.annotations.filter((ann) => matchesFilter(ann, state.detailFilter));
+
+    if (filtered.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'mgr-empty-state';
+      empty.textContent = '該当する注釈はありません。';
+      grid.appendChild(empty);
+      contentEl.appendChild(grid);
+      return;
+    }
+
+    for (const ann of filtered) {
+      grid.appendChild(buildLibraryAnnotationCard(pageData, ann));
+    }
+    contentEl.appendChild(grid);
+  }
+
+  function buildLibraryAnnotationCard(pageData, ann) {
+    const card = document.createElement('article');
+    card.className = 'mgr-ann-card';
+    card.appendChild(createTypePills(ann));
+
+    const body = document.createElement('div');
+    body.className = 'mgr-ann-body';
+
+    const textCol = document.createElement('div');
+    textCol.className = 'mgr-ann-text-col';
+
+    const excerpt = getAnnotationExcerpt(ann);
+    if (excerpt) {
+      const q = document.createElement('div');
+      q.className = 'mgr-quote';
+      q.textContent = excerpt;
+      textCol.appendChild(q);
+    }
+
+    if (state.editingAnnId === ann.id) {
+      const ta = document.createElement('textarea');
+      ta.className = 'mgr-note-textarea';
+      ta.value = (ann.note && ann.note.text && ann.note.text.body) || '';
+      textCol.appendChild(ta);
+
+      const editActions = document.createElement('div');
+      editActions.className = 'mgr-inline-actions';
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'mgr-btn sm primary';
+      saveBtn.textContent = '保存';
+      saveBtn.addEventListener('click', async () => {
+        if (!ann.note) {
+          ann.note = {
+            activeTab: 'text',
+            paperColorId: (state.meta.settings && state.meta.settings.defaultPaperColorId) || 'paper-cream',
+            pattern: (state.meta.settings && state.meta.settings.defaultPattern) || 'grid',
+            text: { body: '' },
+            handwriting: { strokes: [] }
+          };
+        }
+        if (!ann.note.text) ann.note.text = { body: '' };
+        ann.note.text.body = ta.value;
+        ann.updatedAt = new Date().toISOString();
+        const res = await api.savePage(pageData);
+        state.meta = res.meta;
+        state.editingAnnId = null;
+        state.allPagesCache = null;
+        renderLibraryList();
+        renderLibraryDetail();
+        showToast('メモを保存しました');
+      });
+      const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
+      cancelBtn.className = 'mgr-btn sm';
+      cancelBtn.textContent = 'キャンセル';
+      cancelBtn.addEventListener('click', () => {
+        state.editingAnnId = null;
+        renderLibraryDetail();
+      });
+      editActions.appendChild(saveBtn);
+      editActions.appendChild(cancelBtn);
+      textCol.appendChild(editActions);
+    } else if (ann.note && ann.note.text && ann.note.text.body) {
+      const nt = document.createElement('div');
+      nt.className = 'mgr-note-text';
+      nt.textContent = ann.note.text.body;
+      textCol.appendChild(nt);
+    }
+
+    body.appendChild(textCol);
+
+    if (noteHasHandwriting(ann.note)) {
+      body.appendChild(createHandwritingThumbnail(ann.note));
+    }
+
+    card.appendChild(body);
+
+    const actions = document.createElement('div');
+    actions.className = 'mgr-ann-actions';
+
+    const jumpBtn = document.createElement('button');
+    jumpBtn.type = 'button';
+    jumpBtn.className = 'mgr-btn sm primary';
+    jumpBtn.textContent = '元記事の箇所へ飛ぶ';
+    jumpBtn.addEventListener('click', () => jumpToOriginalArticle(pageData.url, pageData.urlHash, ann.id));
+    actions.appendChild(jumpBtn);
+
+    if (state.editingAnnId !== ann.id) {
+      const editBtn = document.createElement('button');
+      editBtn.type = 'button';
+      editBtn.className = 'mgr-btn sm';
+      editBtn.textContent = ann.note ? 'メモを編集' : 'メモを追加';
+      editBtn.addEventListener('click', () => {
+        state.editingAnnId = ann.id;
+        renderLibraryDetail();
+      });
+      actions.appendChild(editBtn);
+    }
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'mgr-btn sm danger';
+    delBtn.textContent = '削除';
+    delBtn.addEventListener('click', () => {
+      state.confirmDeleteAnnId = state.confirmDeleteAnnId === ann.id ? null : ann.id;
+      renderLibraryDetail();
+    });
+    actions.appendChild(delBtn);
+
+    card.appendChild(actions);
+
+    if (state.confirmDeleteAnnId === ann.id) {
+      const bar = document.createElement('div');
+      bar.className = 'mgr-confirm-bar';
+      const msg = document.createElement('span');
+      msg.textContent = 'この注釈を削除しますか？';
+      bar.appendChild(msg);
+      const btns = document.createElement('div');
+      btns.className = 'mgr-inline-actions';
+      const yes = document.createElement('button');
+      yes.type = 'button';
+      yes.className = 'mgr-btn sm danger solid';
+      yes.textContent = '削除する';
+      yes.addEventListener('click', async () => {
+        pageData.annotations = pageData.annotations.filter((a) => a.id !== ann.id);
+        const res = await api.savePage(pageData);
+        state.meta = res.meta;
+        state.confirmDeleteAnnId = null;
+        state.allPagesCache = null;
+        if (!state.meta.pages[pageData.urlHash]) {
+          state.selectedUrlHash = null;
+          state.selectedPage = null;
+        }
+        renderLibraryList();
+        renderLibraryDetail();
+        showToast('注釈を削除しました');
+      });
+      const no = document.createElement('button');
+      no.type = 'button';
+      no.className = 'mgr-btn sm';
+      no.textContent = 'キャンセル';
+      no.addEventListener('click', () => {
+        state.confirmDeleteAnnId = null;
+        renderLibraryDetail();
+      });
+      btns.appendChild(yes);
+      btns.appendChild(no);
+      bar.appendChild(btns);
+      card.appendChild(bar);
+    }
+
+    return card;
+  }
+
+  // =========================================================
+  // タブ2：横断検索
+  // =========================================================
+  async function ensureAllPagesLoaded() {
+    if (state.allPagesCache) return state.allPagesCache;
+    const hashes = Object.keys((state.meta && state.meta.pages) || {});
+    const pages = [];
+    for (const h of hashes) {
+      const pd = await api.getPage(h);
+      if (pd && Array.isArray(pd.annotations)) {
+        pages.push(pd);
+      }
+    }
+    state.allPagesCache = pages;
+    return pages;
+  }
+
+  async function renderSearchResults() {
+    const segHost = document.getElementById('search-filter-seg');
+    const clearBtn = document.getElementById('global-search-clear');
+    const statusEl = document.getElementById('search-status');
+    const resultsEl = document.getElementById('search-results');
+
+    segHost.textContent = '';
+    segHost.appendChild(
+      createFilterSeg(state.searchFilter, (nextId) => {
+        state.searchFilter = nextId;
+        renderSearchResults();
+      })
+    );
+
+    clearBtn.classList.toggle('hidden', state.searchQuery.length === 0);
+
+    const terms = splitSearchTerms(state.searchQuery);
+    const pages = await ensureAllPagesLoaded();
+    const hits = [];
+
+    for (const pd of pages) {
+      const titleText = pd.title || pd.url || pd.urlHash;
+      for (const ann of pd.annotations) {
+        if (!matchesFilter(ann, state.searchFilter)) continue;
+        if (terms.length > 0) {
+          const noteBody = (ann.note && ann.note.text && ann.note.text.body) || '';
+          const excerpt = (ann.anchor && (ann.anchor.exact || ann.anchor.headText)) || '';
+          const heading = (ann.anchor && ann.anchor.headingText) || '';
+          const hay = normalizeSearchText(titleText + ' ' + excerpt + ' ' + heading + ' ' + noteBody);
+          if (!terms.every((t) => hay.includes(t))) continue;
+        }
+        hits.push({ pageData: pd, ann });
+      }
+    }
+
+    statusEl.textContent = hits.length + ' 件ヒット（全 ' + pages.length + ' 記事を走査）';
+    resultsEl.textContent = '';
+
+    if (hits.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'mgr-empty-state';
+      empty.textContent = '一致する注釈は見つかりませんでした。';
+      resultsEl.appendChild(empty);
+      return;
+    }
+
+    for (const { pageData, ann } of hits.slice(0, 200)) {
+      const card = document.createElement('article');
+      card.className = 'mgr-ann-card';
+
+      const artLink = document.createElement('button');
+      artLink.type = 'button';
+      artLink.className = 'mgr-search-article-link';
+      artLink.textContent = pageData.title || pageData.url || pageData.urlHash;
+      artLink.addEventListener('click', () => {
+        switchTab('library');
+        selectArticle(pageData.urlHash);
+      });
+      card.appendChild(artLink);
+
+      card.appendChild(createTypePills(ann));
+
+      const excerpt = getAnnotationExcerpt(ann);
+      if (excerpt) {
+        const q = document.createElement('div');
+        q.className = 'mgr-quote';
+        q.textContent = excerpt;
+        card.appendChild(q);
+      }
+
+      if (ann.note && ann.note.text && ann.note.text.body) {
+        const nt = document.createElement('div');
+        nt.className = 'mgr-note-text';
+        nt.textContent = ann.note.text.body;
+        card.appendChild(nt);
+      }
+
+      const actions = document.createElement('div');
+      actions.className = 'mgr-ann-actions';
+      const jumpBtn = document.createElement('button');
+      jumpBtn.type = 'button';
+      jumpBtn.className = 'mgr-btn sm primary';
+      jumpBtn.textContent = '元記事の箇所へ飛ぶ';
+      jumpBtn.addEventListener('click', () => jumpToOriginalArticle(pageData.url, pageData.urlHash, ann.id));
+      actions.appendChild(jumpBtn);
+
+      const detailBtn = document.createElement('button');
+      detailBtn.type = 'button';
+      detailBtn.className = 'mgr-btn sm';
+      detailBtn.textContent = 'ライブラリで開く';
+      detailBtn.addEventListener('click', () => {
+        switchTab('library');
+        selectArticle(pageData.urlHash);
+      });
+      actions.appendChild(detailBtn);
+
+      card.appendChild(actions);
+      resultsEl.appendChild(card);
+    }
+  }
+
+  // =========================================================
+  // タブ3：設定・保全
+  // =========================================================
+  function renderSettings() {
+    if (!state.meta) return;
+    const hlList = document.getElementById('hl-palette-list');
+    const paperList = document.getElementById('paper-palette-list');
+
+    hlList.textContent = '';
+    for (const col of state.meta.highlightPalette) {
+      const row = document.createElement('div');
+      row.className = 'mgr-palette-row';
+
+      const colorInput = document.createElement('input');
+      colorInput.type = 'color';
+      colorInput.value = col.hex || '#FFE600';
+      colorInput.addEventListener('change', async () => {
+        col.hex = colorInput.value;
+        state.meta = await api.saveMeta(state.meta);
+        showToast('マーカー色を更新しました');
+      });
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.value = col.label || '';
+      nameInput.addEventListener('change', async () => {
+        col.label = nameInput.value.trim() || '無題';
+        state.meta = await api.saveMeta(state.meta);
+        showToast('色名を更新しました');
+      });
+
+      const alphaWrap = document.createElement('label');
+      alphaWrap.className = 'mgr-alpha-label';
+      const alphaText = document.createElement('span');
+      alphaText.textContent = Math.round((col.alpha || 0.35) * 100) + '%';
+      const alphaInput = document.createElement('input');
+      alphaInput.type = 'range';
+      alphaInput.min = '0.15';
+      alphaInput.max = '0.75';
+      alphaInput.step = '0.01';
+      alphaInput.value = String(col.alpha || 0.35);
+      alphaInput.addEventListener('input', () => {
+        alphaText.textContent = Math.round(Number(alphaInput.value) * 100) + '%';
+      });
+      alphaInput.addEventListener('change', async () => {
+        col.alpha = Number(alphaInput.value);
+        state.meta = await api.saveMeta(state.meta);
+        showToast('不透明度を更新しました');
+      });
+      alphaWrap.appendChild(alphaInput);
+      alphaWrap.appendChild(alphaText);
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'mgr-btn sm danger';
+      delBtn.textContent = '削除';
+      delBtn.disabled = state.meta.highlightPalette.length <= 1;
+      delBtn.addEventListener('click', async () => {
+        state.meta.highlightPalette = state.meta.highlightPalette.filter((c) => c.id !== col.id);
+        state.meta = await api.saveMeta(state.meta);
+        renderSettings();
+      });
+
+      row.appendChild(colorInput);
+      row.appendChild(nameInput);
+      row.appendChild(alphaWrap);
+      row.appendChild(delBtn);
+      hlList.appendChild(row);
+    }
+
+    paperList.textContent = '';
+    for (const p of state.meta.paperPalette) {
+      const row = document.createElement('div');
+      row.className = 'mgr-palette-row';
+
+      const bgInput = document.createElement('input');
+      bgInput.type = 'color';
+      bgInput.value = p.bgHex || '#FFF9D6';
+      bgInput.title = '背景色';
+      bgInput.addEventListener('change', async () => {
+        p.bgHex = bgInput.value;
+        state.meta = await api.saveMeta(state.meta);
+        showToast('紙色を更新しました');
+      });
+
+      const lineInput = document.createElement('input');
+      lineInput.type = 'color';
+      lineInput.value = p.lineHex || '#E8DCB0';
+      lineInput.title = '罫線色';
+      lineInput.addEventListener('change', async () => {
+        p.lineHex = lineInput.value;
+        state.meta = await api.saveMeta(state.meta);
+        showToast('罫線色を更新しました');
+      });
+
+      const nameInput = document.createElement('input');
+      nameInput.type = 'text';
+      nameInput.value = p.label || '';
+      nameInput.addEventListener('change', async () => {
+        p.label = nameInput.value.trim() || '無題';
+        state.meta = await api.saveMeta(state.meta);
+        showToast('紙色名を更新しました');
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'mgr-btn sm danger';
+      delBtn.textContent = '削除';
+      delBtn.disabled = state.meta.paperPalette.length <= 1;
+      delBtn.addEventListener('click', async () => {
+        state.meta.paperPalette = state.meta.paperPalette.filter((x) => x.id !== p.id);
+        state.meta = await api.saveMeta(state.meta);
+        renderSettings();
+      });
+
+      row.appendChild(bgInput);
+      row.appendChild(lineInput);
+      row.appendChild(nameInput);
+      row.appendChild(delBtn);
+      paperList.appendChild(row);
+    }
+  }
+
+  // =========================================================
+  // タブ切り替え & イベント結線
+  // =========================================================
+  function switchTab(tabName) {
+    document.querySelectorAll('.mgr-tab').forEach((btn) => {
+      const isAct = btn.dataset.tab === tabName;
+      btn.classList.toggle('active', isAct);
+      btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+    });
+    document.getElementById('tab-library').classList.toggle('active', tabName === 'library');
+    document.getElementById('tab-search').classList.toggle('active', tabName === 'search');
+    document.getElementById('tab-settings').classList.toggle('active', tabName === 'settings');
+
+    if (tabName === 'search') renderSearchResults();
+    if (tabName === 'settings') renderSettings();
+  }
+
+  function wireEvents() {
+    document.querySelectorAll('.mgr-tab').forEach((btn) => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('lib-sort').addEventListener('change', (e) => {
+      state.sortBy = e.target.value;
+      renderLibraryList();
+    });
+
+    const searchInput = document.getElementById('global-search-input');
+    const searchClear = document.getElementById('global-search-clear');
+    searchInput.addEventListener('input', () => {
+      state.searchQuery = searchInput.value;
+      renderSearchResults();
+    });
+    searchInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        searchInput.blur();
+      }
+    });
+    searchClear.addEventListener('click', () => {
+      state.searchQuery = '';
+      searchInput.value = '';
+      renderSearchResults();
+    });
+
+    document.getElementById('add-hl-color-btn').addEventListener('click', async () => {
+      state.meta.highlightPalette.push({
+        id: genId('hl'),
+        label: '新色',
+        hex: '#A78BFA',
+        alpha: 0.34
+      });
+      state.meta = await api.saveMeta(state.meta);
+      renderSettings();
+      showToast('マーカー色を追加しました');
+    });
+
+    document.getElementById('add-paper-color-btn').addEventListener('click', async () => {
+      state.meta.paperPalette.push({
+        id: genId('paper'),
+        label: '新紙色',
+        bgHex: '#F3F4F6',
+        lineHex: '#D1D5DB'
+      });
+      state.meta = await api.saveMeta(state.meta);
+      renderSettings();
+      showToast('紙色を追加しました');
+    });
+
+    document.getElementById('export-json-btn').addEventListener('click', async () => {
+      const backup = await api.exportAll();
+      const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const d = new Date();
+      const stamp =
+        d.getFullYear() +
+        String(d.getMonth() + 1).padStart(2, '0') +
+        String(d.getDate()).padStart(2, '0');
+      a.href = url;
+      a.download = 'site-highlighter-backup-' + stamp + '.json';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast('バックアップJSONをダウンロードしました');
+    });
+
+    const fileInput = document.getElementById('import-file-input');
+    const previewEl = document.getElementById('import-preview');
+    const mergeBtn = document.getElementById('import-merge-btn');
+    const overwriteBtn = document.getElementById('import-overwrite-btn');
+    const confirmBar = document.getElementById('import-overwrite-confirm');
+
+    fileInput.addEventListener('change', async () => {
+      confirmBar.classList.add('hidden');
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) {
+        state.pendingImportData = null;
+        previewEl.classList.add('hidden');
+        mergeBtn.disabled = true;
+        overwriteBtn.disabled = true;
+        return;
+      }
+      try {
+        const text = await file.text();
+        const data = JSON.parse(text);
+        if (!data || !data.pages || typeof data.pages !== 'object') {
+          throw new Error('pages オブジェクトが見つかりません');
+        }
+        state.pendingImportData = data;
+        const pageCount = Object.keys(data.pages).length;
+        previewEl.textContent = '読み込み済み：' + file.name + '（' + pageCount + ' 記事）';
+        previewEl.classList.remove('hidden');
+        mergeBtn.disabled = false;
+        overwriteBtn.disabled = false;
+      } catch (err) {
+        state.pendingImportData = null;
+        previewEl.textContent = 'JSON解析エラー：' + (err.message || String(err));
+        previewEl.classList.remove('hidden');
+        mergeBtn.disabled = true;
+        overwriteBtn.disabled = true;
+      }
+    });
+
+    mergeBtn.addEventListener('click', async () => {
+      if (!state.pendingImportData) return;
+      try {
+        const res = await api.importAll(state.pendingImportData, 'merge');
+        state.meta = await api.getMeta();
+        state.allPagesCache = null;
+        state.selectedUrlHash = null;
+        state.selectedPage = null;
+        renderLibraryList();
+        renderLibraryDetail();
+        renderSettings();
+        showToast('マージ完了（' + res.pageCount + ' 記事を処理）');
+      } catch (err) {
+        showToast('インポート失敗：' + (err.message || String(err)));
+      }
+    });
+
+    overwriteBtn.addEventListener('click', () => {
+      if (!state.pendingImportData) return;
+      confirmBar.classList.remove('hidden');
+    });
+
+    document.getElementById('import-overwrite-no').addEventListener('click', () => {
+      confirmBar.classList.add('hidden');
+    });
+
+    document.getElementById('import-overwrite-yes').addEventListener('click', async () => {
+      if (!state.pendingImportData) return;
+      try {
+        const res = await api.importAll(state.pendingImportData, 'overwrite');
+        confirmBar.classList.add('hidden');
+        state.meta = await api.getMeta();
+        state.allPagesCache = null;
+        state.selectedUrlHash = null;
+        state.selectedPage = null;
+        renderLibraryList();
+        renderLibraryDetail();
+        renderSettings();
+        showToast('完全上書き完了（' + res.pageCount + ' 記事）');
+      } catch (err) {
+        showToast('インポート失敗：' + (err.message || String(err)));
+      }
+    });
+
+    document.getElementById('rebuild-meta-btn').addEventListener('click', async () => {
+      state.meta = await api.rebuildMeta();
+      state.allPagesCache = null;
+      renderLibraryList();
+      renderLibraryDetail();
+      showToast('目次（gn_meta_v1）を再構築しました');
+    });
+  }
+
+  async function init() {
+    wireEvents();
+    await api.ping();
+
+    const badge = document.getElementById('conn-badge');
+    const banner = document.getElementById('offline-banner');
+    if (state.connected) {
+      badge.className = 'mgr-conn-badge ok';
+      badge.textContent =
+        'Userscript接続中' + (state.bridgeInfo && state.bridgeInfo.version ? ' (v' + state.bridgeInfo.version + ')' : '');
+      banner.classList.add('hidden');
+    } else {
+      badge.className = 'mgr-conn-badge offline';
+      badge.textContent = 'Userscript未接続（localStorageモード）';
+      banner.classList.remove('hidden');
+    }
+
+    state.meta = await api.getMeta();
+    renderLibraryList();
+    renderLibraryDetail();
+    renderSettings();
+  }
+
+  init();
+})();

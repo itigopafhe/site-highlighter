@@ -1,4 +1,5 @@
 import { createAnchorFromRange, createBlockAnchor, findClosestBlockElement } from './anchor.js';
+import { isManagerPage, startBridgeListener } from './bridge.js';
 import { createCardController } from './card-ui.js';
 import { JUMP_KEY, SELECTION_CACHE_TTL_MS } from './constants.js';
 import {
@@ -26,6 +27,12 @@ function bootstrap() {
     version: typeof __GN_VERSION__ !== 'undefined' ? __GN_VERSION__ : '0.2.0-dev',
     buildTime: typeof __GN_BUILD_TIME__ !== 'undefined' ? __GN_BUILD_TIME__ : 'dev'
   };
+
+  // 管理用サイトではブリッジ応答モードで起動し、記事用UIはマウントしない
+  startBridgeListener(buildInfo);
+  if (isManagerPage()) {
+    return;
+  }
 
   const state = createAppState();
 

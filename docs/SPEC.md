@@ -124,3 +124,25 @@
   - テスト用の localStorage 初期化ボタン
   - Safari キャッシュ回避のため、`scripts/build.mjs` 実行時に `docs/index.html` 内の bundle 読み込みクエリ（`?v=ビルド時刻`）を自動更新する
 - 一覧モーダルのヘッダー隅にバージョン番号とビルド時刻を小さく表示し、実機で最新版が読み込めているか判別できるようにする。
+
+## 6. フェーズ2：管理用サイト＆ `postMessage` ブリッジ仕様
+- 管理用サイト（`docs/manager.html`、`docs/manager.css`、`docs/manager.js`）を GitHub Pages 上に配置し、外部フレームワーク・npm依存ゼロのバニラ HTML/CSS/JS で構成する。
+- **ブリッジモード起動（`src/bridge.js` / `src/main.js`）**
+  - `<meta name="gn-manager-app" content="1">` または `/manager.html` を検出した場合、Userscript は記事用UI（FAB・下部バー・ハイライト描画）をマウントせず、`postMessage` ブリッジ応答モードでのみ起動する。
+- **オリジン検証**
+  - `src/bridge.js` の `isAllowedBridgeOrigin(origin)` および `event.source === window` により、応答対象を以下に厳格限定する。
+    - `https://itigopafhe.github.io`
+    - `http://localhost` / `http://127.0.0.1`（任意ポート）
+- **リクエスト種別（`channel: "gn-sticky-bridge"`, `direction: "request"`, `requestId` 対応）**
+  - `PING`：接続確認・バージョン・ビルド時刻・ストレージモード返却
+  - `GET_META` / `SAVE_META`：`gn_meta_v1` の取得・保存
+  - `GET_PAGE` / `SAVE_PAGE` / `DELETE_PAGE`：`gn_page_<urlHash>` の取得・保存（`gn_meta_v1.pages` 自動同期）・削除
+  - `EXPORT_ALL`：`gn_meta_v1` と全 `gn_page_<urlHash>` の JSON 出力
+  - `IMPORT_ALL`：`mode: "merge"`（注釈ID単位で `updatedAt` が新しい方を採用）または `mode: "overwrite"`（全置換）
+  - `REBUILD_META`：全ページデータから `gn_meta_v1.pages` を再構築
+  - `SET_JUMP_INTENT`：`gn_jump_intent` へ対象 `urlHash` / `annotationId` を保存
+- **管理サイトの構成（3タブ）**
+  - **ライブラリ**：768px 以上で2ペイン、未満で1ペイン（`← 記事一覧` 戻るボタン付き）。左ペインは `gn_meta_v1` のみで軽量表示（タグ絞り込み・更新日順／注釈件数順ソート）。右ペインは `GET_PAGE` で詳細を取得し、タグ編集・4択フィルタ（`すべて／マーカー／付箋／手書き`）・テキストメモ簡易編集・削除（インライン確認）・手書き SVG サムネイル（`viewBox="0 0 500 500"`）・`元記事の箇所へ飛ぶ` を提供。
+  - **横断検索**：`font-size: 16px` 検索欄（クリアボタン・IME 確定 Enter ガード）と 4択フィルタで全ページを NFKC + 小文字 + スペース区切り AND 検索。
+  - **設定・保全**：`highlightPalette` / `paperPalette` の追加・編集・削除、日付付き JSON エクスポート、JSON インポート（マージ／インライン確認付き完全上書き）、`目次（gn_meta_v1）を再構築`。
+  - 起動時 `PING`（700ms タイムアウト）に応答がない場合は「Userscript未接続」バナーを表示し、同一オリジンの `localStorage（__gn_*）` にフォールバックする。

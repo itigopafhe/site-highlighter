@@ -57,6 +57,17 @@ export function createListModalController({
 
   head.appendChild(titleWrap);
 
+  const headActions = document.createElement('div');
+  headActions.className = 'gn-list-head-actions';
+
+  const managerLink = document.createElement('a');
+  managerLink.className = 'gn-manager-link';
+  managerLink.href = 'https://itigopafhe.github.io/site-highlighter/manager.html';
+  managerLink.target = '_blank';
+  managerLink.rel = 'noopener noreferrer';
+  managerLink.textContent = '管理サイトを開く';
+  headActions.appendChild(managerLink);
+
   const closeBtn = document.createElement('button');
   closeBtn.className = 'gn-icon-btn';
   closeBtn.textContent = '×';
@@ -65,7 +76,9 @@ export function createListModalController({
     state.isListOpen = false;
     listModal.classList.remove('open');
   });
-  head.appendChild(closeBtn);
+  headActions.appendChild(closeBtn);
+
+  head.appendChild(headActions);
   listModal.appendChild(head);
 
   const controls = document.createElement('div');
