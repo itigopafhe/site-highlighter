@@ -49,9 +49,9 @@
     sortBy: 'updated',
     selectedUrlHash: null,
     selectedPage: null,
-    detailFilter: 'all',
+    detailFilters: [],
     searchQuery: '',
-    searchFilter: 'all',
+    searchFilters: [],
     allPagesCache: null,
     lastSearchHits: [],
     lastSearchCountsByHash: new Map(),
@@ -86,7 +86,7 @@
   }
 
   function isSearchActive() {
-    return splitSearchTerms(state.searchQuery).length > 0 || state.searchFilter !== 'all';
+    return splitSearchTerms(state.searchQuery).length > 0 || state.searchFilters.length > 0;
   }
 
   function noteHasHandwriting(note) {
@@ -102,11 +102,27 @@
     return Boolean(ann && ann.targetType === 'range' && ann.colorId);
   }
 
-  function matchesFilter(ann, filterId) {
+  function matchesSingleFilter(ann, filterId) {
     if (filterId === 'marker') return isMarkerAnn(ann);
     if (filterId === 'sticky') return Boolean(ann && ann.note);
     if (filterId === 'handwriting') return noteHasHandwriting(ann && ann.note);
     return true;
+  }
+
+  function matchesFilters(ann, filterIds) {
+    if (!Array.isArray(filterIds) || filterIds.length === 0) return true;
+    return filterIds.every((id) => matchesSingleFilter(ann, id));
+  }
+
+  function toggleFilterSelection(currentIds, clickedId) {
+    if (clickedId === 'all') return [];
+    const next = new Set(Array.isArray(currentIds) ? currentIds : []);
+    if (next.has(clickedId)) {
+      next.delete(clickedId);
+    } else {
+      next.add(clickedId);
+    }
+    return Array.from(next);
   }
 
   function formatDateShort(iso) {
@@ -428,16 +444,18 @@
   // =========================================================
   // 共通描画ヘルパー（XSS対策：すべてDOM API / textContent）
   // =========================================================
-  function createFilterSeg(activeId, onChange) {
+  function createFilterSeg(activeIds, onToggle) {
+    const selected = Array.isArray(activeIds) ? activeIds : [];
     const seg = document.createElement('div');
     seg.className = 'mgr-seg';
     for (const f of FILTERS) {
+      const isAct = f.id === 'all' ? selected.length === 0 : selected.includes(f.id);
       const btn = document.createElement('button');
       btn.type = 'button';
-      btn.className = 'mgr-seg-btn' + (activeId === f.id ? ' active' : '');
+      btn.className = 'mgr-seg-btn' + (isAct ? ' active' : '');
       btn.textContent = f.label;
-      btn.setAttribute('aria-pressed', activeId === f.id ? 'true' : 'false');
-      btn.addEventListener('click', () => onChange(f.id));
+      btn.setAttribute('aria-pressed', isAct ? 'true' : 'false');
+      btn.addEventListener('click', () => onToggle(f.id));
       seg.appendChild(btn);
     }
     return seg;
@@ -594,9 +612,10 @@
 
     segHost.textContent = '';
     segHost.appendChild(
-      createFilterSeg(state.searchFilter, async (nextId) => {
-        state.searchFilter = nextId;
-        state.detailFilter = nextId;
+      createFilterSeg(state.searchFilters, async (clickedId) => {
+        const next = toggleFilterSelection(state.searchFilters, clickedId);
+        state.searchFilters = next;
+        state.detailFilters = next.slice();
         await refreshLibrary();
       })
     );
@@ -621,7 +640,7 @@
       const titleText = pd.title || pd.url || pd.urlHash;
       let countForPage = 0;
       for (const ann of pd.annotations) {
-        if (!matchesFilter(ann, state.searchFilter)) continue;
+        if (!matchesFilters(ann, state.searchFilters)) continue;
         if (terms.length > 0) {
           const noteBody = (ann.note && ann.note.text && ann.note.text.body) || '';
           const excerpt = (ann.anchor && (ann.anchor.exact || ann.anchor.headText)) || '';
@@ -832,8 +851,8 @@
     resetBtn.textContent = '検索をクリア';
     resetBtn.addEventListener('click', async () => {
       state.searchQuery = '';
-      state.searchFilter = 'all';
-      state.detailFilter = 'all';
+      state.searchFilters = [];
+      state.detailFilters = [];
       document.getElementById('lib-search-input').value = '';
       await refreshLibrary();
     });
@@ -1110,8 +1129,8 @@
     // 記事内4択フィルタ（上部グローバル検索と同期しない場合は独立利用可）
     if (!searching) {
       head.appendChild(
-        createFilterSeg(state.detailFilter, (nextId) => {
-          state.detailFilter = nextId;
+        createFilterSeg(state.detailFilters, (clickedId) => {
+          state.detailFilters = toggleFilterSelection(state.detailFilters, clickedId);
           renderLibraryDetail();
         })
       );
@@ -1122,11 +1141,11 @@
     const grid = document.createElement('div');
     grid.className = 'mgr-ann-grid';
     const terms = splitSearchTerms(state.searchQuery);
-    const activeFilter = searching ? state.searchFilter : state.detailFilter;
+    const activeFilters = searching ? state.searchFilters : state.detailFilters;
     const titleText = pageData.title || pageData.url || urlHash;
 
     const filtered = pageData.annotations.filter((ann) => {
-      if (!matchesFilter(ann, activeFilter)) return false;
+      if (!matchesFilters(ann, activeFilters)) return false;
       if (terms.length > 0) {
         const noteBody = (ann.note && ann.note.text && ann.note.text.body) || '';
         const excerpt = (ann.anchor && (ann.anchor.exact || ann.anchor.headText)) || '';
