@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Site Highlighter | Webページにマーカー＆正方形付箋</title>
-  <meta name="description" content="Web記事の本文レイアウトを壊さず、マーカー・テキスト付箋・手書きメモを残せる軽量ツール。データはお使いの端末内のみに保存されます。" />
+  <title>Site Highlighter | Web記事に、マーカーと付箋を。</title>
+  <meta name="description" content="読んでいるページの大事な文にマーカーを引き、気になった段落にテキストや付箋を貼り、メモができます。メモは端末の中だけに保存され、あとから検索して見返せます。" />
   <style>
     :root {
       color-scheme: light;
@@ -127,8 +127,13 @@
     a { color: var(--accent); }
     .lead {
       color: var(--muted);
-      font-size: 14.5px;
-      margin-bottom: 14px;
+      font-size: 15px;
+      margin-bottom: 8px;
+    }
+    .hero-note {
+      color: var(--muted);
+      font-size: 13px;
+      margin: 0 0 16px;
     }
     .tools-row {
       display: flex;
@@ -193,7 +198,7 @@
       padding-left: 20px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 10px;
       font-size: 14.5px;
     }
     .privacy-note {
@@ -234,20 +239,6 @@
       color: var(--text);
       padding: 4px 0;
     }
-    .checklist {
-      list-style: none;
-      margin: 10px 0 0;
-      padding: 0;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .checklist label {
-      display: flex;
-      align-items: flex-start;
-      gap: 8px;
-      cursor: pointer;
-    }
     .storage-status {
       font-size: 12px;
       color: var(--muted);
@@ -267,7 +258,7 @@
       <a href="./index.html" class="brand">Site Highlighter</a>
       <nav class="nav" aria-label="メインナビゲーション">
         <a href="./index.html" class="active">トップ・使い方</a>
-        <a href="./manager.html">管理サイト</a>
+        <a href="./manager.html">メモの一覧・整理</a>
         <a href="./updates.html">更新情報・ご要望</a>
       </nav>
     </div>
@@ -275,38 +266,38 @@
 
   <div class="container">
     <section class="panel">
-      <span class="hero-tag">iPhone / iPad Safari 対応・無料・ローカル保存</span>
-      <h1>Web記事に、マーカーと正方形の付箋を。</h1>
+      <span class="hero-tag">iPhone / iPad Safari 対応・無料・アカウント不要</span>
+      <h1>Web記事に、マーカーと付箋を。</h1>
       <p class="lead">
-        普段読んでいるWebページに、GoodNotesのようなマーカー・テキストメモ・手書き付箋を重ねて残せる軽量ツールです。
-        まずは下のデモ記事で、そのまま右端の「ノート」ボタンからお試しいただけます。
+        読んでいるページの大事な文にマーカーを引き、気になった段落にテキストや付箋を貼り、メモができます。メモは端末の中だけに保存され、あとから検索して見返せます。
       </p>
+      <p class="hero-note">※初回だけ、Safari拡張機能の設定が必要です</p>
       <div class="tools-row">
-        <a href="./gn-sticky.user.js" download="gn-sticky.user.js" class="btn btn-green">Userscript をダウンロード</a>
-        <a href="./manager.html" class="btn btn-primary">管理サイトを開く</a>
+        <a href="./gn-sticky.user.js" download="gn-sticky.user.js" class="btn btn-green">拡張用ファイルをダウンロード</a>
+        <a href="./manager.html" class="btn btn-primary">メモの一覧・整理ページ（アカウント不要）</a>
         <a href="./updates.html" class="btn">更新情報・ご要望</a>
       </div>
     </section>
 
     <div class="news-bar">
-      <span><strong>最新のお知らせ (v0.2.0)：</strong>管理サイト・手書き編集・別記事リンク移動・一覧からの削除に対応しました。</span>
+      <span><strong>最新のお知らせ (v0.2.0)：</strong>メモの一覧・整理ページ、手書きの編集、別記事メモへのリンク、一覧からの削除に対応しました。</span>
       <a href="./updates.html" style="font-weight:700;white-space:nowrap;">詳しく見る →</a>
     </div>
 
     <section class="panel">
-      <h2>主な特徴</h2>
+      <h2>できること</h2>
       <div class="feature-grid">
         <div class="feature-box">
-          <strong>マーカーと付箋を分離</strong>
-          <p>文字に引くだけのマーカーと、段落へ直接貼る付箋を別々に扱えます。重ね塗りや色変更もスムーズです。</p>
+          <strong>文にマーカー、段落に付箋</strong>
+          <p>大事な一文だけに色を引くことも、マーカーを引かずに段落へ付箋を貼ることもできます。色の重ね塗りや変更もその場でできます。</p>
         </div>
         <div class="feature-box">
-          <strong>テキスト＋手書きの正方形付箋</strong>
-          <p>回転なしで「テキスト」と「手書き」を即時切替。Apple Pencil の自動検知にも対応しています。</p>
+          <strong>テキストも手書きも同じ付箋に</strong>
+          <p>1枚の付箋に、文章メモと手書きメモの両方を残せます。Apple Pencil を使うと、自動でペン入力に切り替わります。</p>
         </div>
         <div class="feature-box">
-          <strong>管理サイトで一括整理</strong>
-          <p>保存した記事やメモを横断検索・タグ整理・手書き編集・JSONバックアップできます。</p>
+          <strong>あとから検索・バックアップ</strong>
+          <p><a href="./manager.html">メモの一覧・整理ページ</a>から、保存した記事やメモをまとめて検索・タグ整理でき、バックアップファイルとして書き出せます。</p>
         </div>
       </div>
     </section>
@@ -314,68 +305,60 @@
     <section class="panel">
       <h2>はじめ方（iPhone / iPad Safari）</h2>
       <ol class="steps">
-        <li>App Store から Safari 拡張機能 <strong>「Userscripts」</strong> をインストールし、設定 → Safari → 拡張機能 で有効にします。</li>
-        <li>上の <strong>「Userscript をダウンロード」</strong> ボタンから <code>gn-sticky.user.js</code> を保存します（<code>ファイル</code> アプリの「ダウンロード」に入ります）。</li>
-        <li>Userscripts アプリで指定したフォルダへ <code>gn-sticky.user.js</code> を移動すると、一般のWebページで右端に「ノート」ボタンが表示されます。</li>
-        <li>保存したメモの検索や整理は、<a href="./manager.html">管理サイト</a>から行えます。</li>
+        <li>App Store で Safari 拡張機能 <strong>「Userscripts」</strong> をインストールします。</li>
+        <li><strong>「Userscripts」アプリ</strong>を開き、<strong>「Set Userscripts Directory」</strong> をタップして、スクリプトを置くフォルダを1つ決めます（iCloud Drive や「このiPhone内」に <code>Userscripts</code> フォルダを作ると分かりやすいです）。</li>
+        <li>上の <strong>「拡張用ファイルをダウンロード」</strong> ボタンから <code>gn-sticky.user.js</code> を保存し、<strong>「ファイル」アプリ</strong>の「ダウンロード」フォルダから、手順2で決めたフォルダへ移動します。</li>
+        <li><strong>設定 → Safari → 拡張機能 → Userscripts</strong> を開いてオンにし、下の「Webサイト」で使うサイト（または「すべてのWebサイト」）を許可します。</li>
+        <li>Safari でWeb記事を開き、右端に表示される「ノート」ボタンから使い始めます。</li>
       </ol>
       <div class="privacy-note" style="margin-top:14px;">
-        <strong>プライバシーについて：</strong>すべてのマーカー・付箋・手書きメモはお使いの端末内のみに保存され、外部サーバーへの送信・収集は一切行いません。大切なメモは管理サイトの JSON エクスポートでバックアップできます。
+        <strong>保存先について：</strong>マーカー・付箋・手書きメモはすべてお使いの端末内だけに保存され、外部サーバーへ送信されません。端末の変更やSafariのデータ消去に備えて、<a href="./manager.html" style="color:#14532D;font-weight:700;">メモの一覧・整理ページ</a>からバックアップできます。
       </div>
-      <p class="lead" style="margin:10px 0 0;font-size:13px;">
-        対応環境：iPhone / iPad Safari（Userscripts 拡張機能）、および CSS Custom Highlight API に対応したモダンブラウザ。
-      </p>
     </section>
 
     <article class="panel">
-      <h2>お試し用デモ記事：デジタル読書とWeb注釈の設計</h2>
+      <h2>そのまま試せるデモ記事</h2>
       <p>
-        このページ自体でも、右端の「ノート」ボタンから3区画ツールバー（マーカー／付箋／一覧）を開いて実際の使い心地を試せます。
-        スマートフォンやタブレットで長文のWeb記事を読む機会が増える一方で、「重要な箇所にマーカーを引き、必要な場所だけ付箋を貼る」体験は標準ブラウザだけでは十分に満たされていません。
+        下の文章を使って、拡張機能を入れる前に右端の「ノート」ボタンから動きを試せます。
+        まずはこの段落の中の好きな一文をなぞるか選択して、下部バーの「選択をマーク」を押してみてください。
       </p>
 
-      <h3>1. 本文レイアウトを崩さないハイライト描画</h3>
+      <h3>重ね塗りと色の変更</h3>
       <p>
-        従来のWebハイライターの多くは、本文中のテキストノードを分割してタグを挿入する方式を採用してきました。
-        本ツールでは <a href="https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API" target="_blank" rel="noopener noreferrer">CSS Custom Highlight API</a> を利用し、元のページ構造を一切変更せずに独立したレイヤーとしてハイライトを描画しています。
+        ページ上の文章やレイアウトを崩さずに、上から色を引くようにマーカーを重ねられます。
+        たとえば、この段落全体を黄色でマークしたあとに、途中の「上から色を引くようにマーカーを重ねられます」だけを赤でマークして、タップしてみてください。
       </p>
       <div class="callout">
-        お試しヒント：上の段落を「黄」でマークしたあと、「CSS Custom Highlight API」だけを「赤」で重ねてマークし、タップ時のメニューで重なり切替や個別削除を試してみてください。
+        マーカーをタップすると、色の変更・付箋の追加・削除がその場で行えます。
       </div>
 
-      <h3>2. リンクを含む段落へ付箋を貼る</h3>
+      <h3>リンクがある段落への付箋</h3>
       <p>
-        「付箋を貼る」モードでは、マーカーを引かなくても段落・見出し・箇条書きに直接付箋を貼ることができます。
-        下の箇条書き内のリンク部分をタップしても誤ってページ遷移せず、その段落に付箋が貼られます。
+        マーカーを引かなくても、下部バーの「付箋を貼る」を選んで段落をタップすれば付箋が貼れます。
+        下の箇条書きのようにリンクが含まれている行をタップしても、リンクを誤って開くことはありません。
       </p>
       <ul class="article-list">
-        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/ShadowRoot" target="_blank" rel="noopener noreferrer">Shadow DOM</a> により、サイト側のデザインと干渉しません。</li>
-        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events" target="_blank" rel="noopener noreferrer">Pointer Events API</a> により、指操作と Apple Pencil を自動判別します。</li>
-        <li>同じ段落に複数の付箋を貼っても、バッジが縦にずれて重ならずに選択できます。</li>
+        <li><a href="https://ja.wikipedia.org/wiki/Safari" target="_blank" rel="noopener noreferrer">リンク入りの文章</a>の上からでも付箋を貼れます。</li>
+        <li>付箋を開くと、テキストと手書きを切り替えてメモできます。</li>
+        <li>同じ段落に複数の付箋を貼っても、バッジが縦に並んで選びやすくなります。</li>
       </ul>
 
-      <h3>3. テキスト面と手書き面のハイブリッド付箋</h3>
+      <h3>あとからの見返し方</h3>
       <p>
-        正方形フローティング付箋は、ヘッダーの切替ボタンで「テキスト」と「手書き」を瞬時に切り替えられます。
-        テキスト面では外部URLリンクや別メモへのリンク挿入ができ、手書き面では500×500の座標系により拡大・縮小しても描画位置がずれません。
+        ページに付けたマーカーや付箋は、下部バーの「一覧」からキーワードで絞り込んだり、不要なものを削除したりできます。
+        別の記事のメモへリンクを貼ることもできるので、調べものをまとめる用途にも使えます。
       </p>
     </article>
 
     <section class="panel">
       <details class="dev-box">
-        <summary>データ管理・トラブルシューティング（デモページ用）</summary>
-        <p style="margin:10px 0 8px;">このデモページに保存したお試しデータを初期化したい場合は、下のボタンを使用してください。</p>
+        <summary>このデモページのお試しデータを消す</summary>
+        <p style="margin:10px 0 8px;">このデモページに付けたマーカーや付箋だけをリセットしたい場合は、下のボタンを押してください。</p>
         <div class="tools-row">
           <button type="button" id="reset-storage-btn" class="btn btn-danger">お試しデータをリセット</button>
           <button type="button" id="reload-page-btn" class="btn">ページ再読み込み</button>
           <span id="storage-status" class="storage-status">確認中...</span>
         </div>
-        <ul class="checklist">
-          <li><label><input type="checkbox" /><span>本文選択 → 下部バー「選択をマーク」でマーカー作成</span></label></li>
-          <li><label><input type="checkbox" /><span>マーカーをタップして色変更・「＋付箋」・削除</span></label></li>
-          <li><label><input type="checkbox" /><span>「付箋を貼る」モードでリンク付き段落に付箋を作成</span></label></li>
-          <li><label><input type="checkbox" /><span>一覧モーダルからキーワード検索・削除を確認</span></label></li>
-        </ul>
       </details>
     </section>
 
@@ -384,7 +367,7 @@
         Site Highlighter v0.2.0 ・
         <a href="./updates.html">更新情報</a> ・
         <a href="./updates.html#feedback">ご要望・不具合報告</a> ・
-        <a href="./manager.html">管理サイト</a>
+        <a href="./manager.html">メモの一覧・整理ページ</a>
       </p>
     </footer>
   </div>
@@ -432,6 +415,6 @@
       window.addEventListener('focus', updateStatus);
     })();
   </script>
-  <script src="./gn-sticky.bundle.js?v=20261230233021"></script>
+  <script src="./gn-sticky.bundle.js?v=20261231005400"></script>
 </body>
 </html>
