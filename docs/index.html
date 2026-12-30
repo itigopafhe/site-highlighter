@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Site Highlighter 実機テストページ</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --danger: #dc2626;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 20px 16px 120px;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Segoe UI", sans-serif;
+      line-height: 1.8;
+      -webkit-text-size-adjust: 100%;
+    }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    }
+    .hero-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--accent);
+      background: #eff6ff;
+      border-radius: 999px;
+      padding: 3px 10px;
+      margin-bottom: 8px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      line-height: 1.35;
+    }
+    h2 {
+      margin: 24px 0 10px;
+      font-size: 19px;
+      line-height: 1.4;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+    }
+    h3 {
+      margin: 18px 0 8px;
+      font-size: 16px;
+      line-height: 1.45;
+    }
+    p {
+      margin: 0 0 14px;
+      font-size: 16px;
+    }
+    a {
+      color: var(--accent);
+    }
+    .lead {
+      color: var(--muted);
+      font-size: 14px;
+      margin-bottom: 12px;
+    }
+    .tools-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      margin-top: 10px;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .btn-danger {
+      border-color: #fca5a5;
+      background: #fef2f2;
+      color: var(--danger);
+    }
+    .storage-status {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .checklist {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .checklist li {
+      font-size: 14px;
+      line-height: 1.55;
+    }
+    .checklist label {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      cursor: pointer;
+    }
+    .checklist input[type="checkbox"] {
+      margin-top: 4px;
+      flex-shrink: 0;
+    }
+    .checklist-group-title {
+      margin: 12px 0 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+    .callout {
+      background: #f1f5f9;
+      border-left: 4px solid var(--accent);
+      padding: 12px 14px;
+      border-radius: 6px;
+      font-size: 14px;
+      margin: 14px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header class="panel">
+      <span class="hero-tag">GitHub Pages 実機テスト環境</span>
+      <h1>GoodNotes風 Webマーカー＆正方形付箋</h1>
+      <p class="lead">
+        iPhone / iPad の Safari から <code>docs/gn-sticky.bundle.js</code> を直接読み込んで動作確認を行うためのテスト用ページです。
+        右端の「付箋」ボタンから下部バーを開き、「一覧」ヘッダーでバージョン番号とビルド時刻が最新か確認できます。
+      </p>
+      <div class="tools-row">
+        <button type="button" id="reset-storage-btn" class="btn btn-danger">localStorage をリセット</button>
+        <button type="button" id="reload-page-btn" class="btn">ページ再読み込み</button>
+        <span id="storage-status" class="storage-status">保存データ確認中...</span>
+      </div>
+    </header>
+
+    <section class="panel" aria-label="動作確認チェックリスト">
+      <h2 style="margin-top: 0;">動作確認チェックリスト（v0.1.1）</h2>
+      <div class="checklist-group-title">v0.1.1 優先修正 3項目</div>
+      <ul class="checklist">
+        <li><label><input type="checkbox" /><span><strong>選択範囲の退避とフォーカス抑止</strong>：本文を長押し選択したあと、下部バーの「選択をマーク」を押してハイライトが確実に作成される（iOS Safari で選択が消えない）</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>手書き面の指描き・ペン自動検知</strong>：手書きタブ初期表示が「指描き：可」になっており、指でそのまま描ける。Apple Pencil で触れた瞬間に「ペン専用」へ自動切替されトーストが出る</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>ペン専用時の案内トースト</strong>：「ペン専用」状態で指で手書きエリアに触れると、切り替え案内トーストが表示される</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>本文色ラベル分離・上端カラー帯・紙色1行</strong>：設定メニューで「本文色」と「紙色・罫線」が区切り線で分かれ、本文色変更で付箋上端の5pxカラー帯が即座に変わる。紙色4ボタンが1行に収まる</span></label></li>
+      </ul>
+      <div class="checklist-group-title">基本設計原則の確認</div>
+      <ul class="checklist">
+        <li><label><input type="checkbox" /><span><strong>独立レイヤー重なり</strong>：長い文を黄色でマークし、その一部を赤でマーク後、赤だけ削除しても下の黄色が残る</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>テキスト面・手書き面の即時切替</strong>：テキスト編集中に「手書き」タブへ切り替えるとキーボードが閉じ、入力内容が保存確定される</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>リロード後の復元</strong>：ページ再読み込み後もハイライト・テキスト・手書きストロークが復元され、一覧モーダルに最新バージョンとビルド時刻が表示される</span></label></li>
+      </ul>
+    </section>
+
+    <article class="panel">
+      <h2 style="margin-top: 0;">テスト用記事：デジタル読書とWeb注釈の設計</h2>
+      <p>
+        スマートフォンやタブレットで長文のWeb記事を読む機会が増える一方で、紙のノートやGoodNotesのように「重要な箇所にマーカーを引き、その場で手書きやテキストの付箋を貼る」体験は、標準ブラウザだけでは十分に満たされていません。
+        本ツールは、既存のWebページの本文DOM構造を一切破壊せずに、ハイライトと正方形フローティング付箋を重ねることを目指して設計されています。
+      </p>
+
+      <h3>1. 本文DOMを破壊しないハイライト描画</h3>
+      <p>
+        従来のWebハイライターの多くは、本文中のテキストノードを分割して <code>&lt;mark&gt;</code> や <code>&lt;span&gt;</code> を挿入する方式を採用してきました。
+        しかしこの方式では、ページ側のスクリプトやスタイルシートと競合したり、複数色のマーカーが重なった際にタグの入れ子が複雑化して削除時に崩れたりする課題があります。
+        そこで本プロジェクトでは <a href="https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API" target="_blank" rel="noopener noreferrer">CSS Custom Highlight API</a> を利用し、DOMを一切変更せずに独立したレイヤーとしてハイライトを描画しています。
+      </p>
+      <div class="callout">
+        テストのヒント：上の段落全体を「重要（黄）」でマークしたあと、段落内の「CSS Custom Highlight API」という短い語句だけを「最優先（赤）」で重ねてマークし、タップ時の重なり切替チップや個別削除を試してみてください。
+      </div>
+
+      <h3>2. 同じフレーズが複数回出現する文章のテスト</h3>
+      <p>
+        アンカー復元では、選択された文字列そのものだけでなく、前後の文脈（prefix / suffix）とテキストオフセットを組み合わせて最適な位置を特定します。
+        たとえば「独立レイヤー構造」というキーワードがこの段落の前半に出てきた場合と、段落の後半に再び「独立レイヤー構造」というキーワードが出てきた場合でも、前後の文脈が異なるため別々の位置として正しく復元されます。
+        また、リンクを含む文章として <a href="https://developer.mozilla.org/en-US/docs/Web/API/ShadowRoot" target="_blank" rel="noopener noreferrer">Shadow DOM</a> や <a href="https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events" target="_blank" rel="noopener noreferrer">Pointer Events API</a> をまたいで選択したときの挙動も確認できます。
+      </p>
+
+      <h3>3. テキスト面と手書き面のハイブリッド付箋</h3>
+      <p>
+        調べ物をしながらメモを取るとき、URLリンクや検索キーワードはテキストで残したい一方、図解や関係矢印はApple Pencilや指でサッと手書きしたい場面が多くあります。
+        正方形フローティング付箋では、カードヘッダーのセグメントボタンから回転アニメーションなしで「テキスト」と「手書き」を即時切り替えられます。
+        テキスト面では閲覧状態と編集状態を明示的に分けることで、通常時はリンクのタップや文字コピーを妨げず、編集時のみキーボードとリンク挿入補助バーを表示します。
+      </p>
+      <p>
+        手書き面では 500×500 の仮想座標系を持つSVGキャンバスを採用しており、付箋を標準サイズと拡大サイズで切り替えても描画位置がずれることはありません。
+        iPhoneでは指ですぐにメモを書き始められるよう初期状態で「指描き：可」とし、iPadでApple Pencilが触れた瞬間にはパームリジェクションを優先して自動的に「ペン専用」へ切り替わります。
+      </p>
+
+      <h3>4. リロードと永続化の確認</h3>
+      <p>
+        このテストページでは Userscripts 拡張機能の GM API が存在しないため、スクリプトは自動的にブラウザの <code>localStorage</code> へフォールバックしてデータを保存します。
+        保存キーは将来の管理用サイト連携と互換を保つため、メタデータ目次用の <code>gn_meta_v1</code> と、正規化URLごとの注釈配列を保持する <code>gn_page_&lt;urlHash&gt;</code> に分割されています。
+        いくつかハイライトと付箋を作成したあと、上部の「ページ再読み込み」ボタンを押して、同じ位置に正確に復元されることをご確認ください。
+      </p>
+    </article>
+  </div>
+
+  <script>
+    (function () {
+      const statusEl = document.getElementById('storage-status');
+      const resetBtn = document.getElementById('reset-storage-btn');
+      const reloadBtn = document.getElementById('reload-page-btn');
+
+      function getGnKeys() {
+        const keys = [];
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith('__gn_')) keys.push(k);
+        }
+        return keys;
+      }
+
+      function updateStatus() {
+        const keys = getGnKeys();
+        statusEl.textContent = '現在の保存キー数（__gn_*）: ' + keys.length + ' 件';
+      }
+
+      resetBtn.addEventListener('click', function () {
+        const keys = getGnKeys();
+        if (keys.length === 0) {
+          alert('削除対象の保存データはありません。');
+          return;
+        }
+        if (!confirm('このテストページの保存データ（' + keys.length + ' 件）を削除して再読み込みしますか？')) {
+          return;
+        }
+        keys.forEach(function (k) {
+          localStorage.removeItem(k);
+        });
+        location.reload();
+      });
+
+      reloadBtn.addEventListener('click', function () {
+        location.reload();
+      });
+
+      updateStatus();
+      window.addEventListener('focus', updateStatus);
+    })();
+  </script>
+  <script src="./gn-sticky.bundle.js"></script>
+</body>
+</html>
