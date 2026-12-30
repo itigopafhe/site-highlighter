@@ -370,6 +370,51 @@ export const UI_STYLES = `
     background: #2563eb;
     color: #fff;
   }
+  .gn-icon-btn.danger {
+    color: #b91c1c;
+    background: rgba(254, 226, 226, 0.82);
+  }
+  .gn-icon-btn.danger.active {
+    background: #dc2626;
+    color: #fff;
+  }
+  /* ヘッダー直下のインライン削除確認バー（1行コンパクト） */
+  .gn-delete-bar {
+    display: none;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    padding: 6px 8px;
+    background: #fef2f2;
+    border-bottom: 1px solid #fecaca;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .gn-delete-bar.open {
+    display: flex;
+  }
+  .gn-del-bar-btn {
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #1f2937;
+    border-radius: 6px;
+    padding: 4px 7px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .gn-del-bar-btn.warn {
+    border-color: #f59e0b;
+    background: #fffbeb;
+    color: #92400e;
+  }
+  .gn-del-bar-btn.danger {
+    border-color: #dc2626;
+    background: #dc2626;
+    color: #fff;
+  }
   .gn-card-menu {
     display: none;
     flex-direction: column;
@@ -487,7 +532,7 @@ export const UI_STYLES = `
   .gn-text-view {
     flex: 1;
     overflow-y: auto;
-    padding: 12px;
+    padding: 12px 12px 56px;
     font-size: 14px;
     line-height: 1.65;
     color: #1f2937;

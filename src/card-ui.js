@@ -5,6 +5,7 @@ import { createEmptyNote, noteHasContent, noteHasHandwriting, noteHasText } from
 
 // =========================================================
 // 正方形フローティング付箋カード（回転なし即時切替・パターンB）
+// ヘッダー右側：[ 削除 ] [ ⋯ ] [ × ] ＋ ヘッダー直下インライン削除確認バー
 // =========================================================
 export function createCardController({
   state,
@@ -18,6 +19,7 @@ export function createCardController({
   showToast
 }) {
   let textSaveTimer = null;
+  let isDeleteBarOpen = false;
 
   const card = document.createElement('div');
   card.className = 'gn-card';
@@ -57,31 +59,37 @@ export function createCardController({
   segHwBtn.appendChild(segHwDot);
   segBox.appendChild(segHwBtn);
 
+  // ヘッダー右側：[ 削除 ] [ ⋯ ] [ × ] の順（誤タップ防止）
   const headerActions = document.createElement('div');
   headerActions.className = 'gn-header-actions';
   cardHeader.appendChild(headerActions);
 
+  const deleteHeaderBtn = document.createElement('button');
+  deleteHeaderBtn.className = 'gn-icon-btn danger';
+  deleteHeaderBtn.textContent = '削除';
+  deleteHeaderBtn.title = 'この付箋を削除';
+  headerActions.appendChild(deleteHeaderBtn);
+
   const menuBtn = document.createElement('button');
   menuBtn.className = 'gn-icon-btn';
-  menuBtn.textContent = '設定';
+  menuBtn.textContent = '⋯';
+  menuBtn.title = '設定・表示オプション';
+  menuBtn.setAttribute('aria-label', '設定メニュー');
   headerActions.appendChild(menuBtn);
-
-  const expandBtn = document.createElement('button');
-  expandBtn.className = 'gn-icon-btn';
-  expandBtn.textContent = '拡大';
-  headerActions.appendChild(expandBtn);
-
-  const pinBtn = document.createElement('button');
-  pinBtn.className = 'gn-icon-btn';
-  pinBtn.textContent = '固定';
-  headerActions.appendChild(pinBtn);
 
   const closeCardBtn = document.createElement('button');
   closeCardBtn.className = 'gn-icon-btn';
   closeCardBtn.textContent = '×';
+  closeCardBtn.title = '閉じる';
+  closeCardBtn.setAttribute('aria-label', '閉じる');
   headerActions.appendChild(closeCardBtn);
 
-  // 設定ドロップダウン
+  // ヘッダー直下のインライン削除確認バー
+  const deleteBar = document.createElement('div');
+  deleteBar.className = 'gn-delete-bar';
+  card.appendChild(deleteBar);
+
+  // 設定ドロップダウン（「拡大」「固定」トグルを内包）
   const cardMenu = document.createElement('div');
   cardMenu.className = 'gn-card-menu';
   card.appendChild(cardMenu);
@@ -202,6 +210,34 @@ export function createCardController({
     });
   }
 
+  function stopTextEditForDeletion() {
+    clearTimeout(textSaveTimer);
+    textSaveTimer = null;
+    if (state.isTextEditing) {
+      textEdit.blur();
+      state.isTextEditing = false;
+    }
+  }
+
+  function setDeleteBarOpen(open) {
+    isDeleteBarOpen = Boolean(open);
+    if (isDeleteBarOpen) {
+      cardMenu.classList.remove('open');
+    }
+    deleteHeaderBtn.classList.toggle('active', isDeleteBarOpen);
+    deleteBar.classList.toggle('open', isDeleteBarOpen);
+  }
+
+  function hideCardImmediate() {
+    isDeleteBarOpen = false;
+    deleteHeaderBtn.classList.remove('active');
+    deleteBar.classList.remove('open');
+    state.openAnnId = null;
+    state.overlapIds = [];
+    cardMenu.classList.remove('open');
+    card.classList.remove('open');
+  }
+
   function applyPaperStyle(ann) {
     const paper = getPaperColor(state, ann.note.paperColorId);
     const tpl = ann.note.template || 'grid';
@@ -289,6 +325,84 @@ export function createCardController({
     }
   }
 
+  // ヘッダー直下のインライン削除確認バー描画
+  function renderDeleteBar(ann) {
+    deleteBar.textContent = '';
+    const isRangeWithMarker = ann.targetType === 'range' && Boolean(ann.colorId);
+
+    if (isRangeWithMarker) {
+      const delNoteOnlyBtn = document.createElement('button');
+      delNoteOnlyBtn.className = 'gn-del-bar-btn warn';
+      delNoteOnlyBtn.textContent = '付箋だけ削除（マーカー残す）';
+      delNoteOnlyBtn.addEventListener('click', async () => {
+        stopTextEditForDeletion();
+        ann.note = null;
+        ann.updatedAt = new Date().toISOString();
+        await onSave();
+        onHighlightsDirty();
+        onBottomBarDirty();
+        if (state.isListOpen) onListDirty();
+        hideCardImmediate();
+        showToast('付箋だけを削除しました（マーカーは保持）');
+      });
+      deleteBar.appendChild(delNoteOnlyBtn);
+
+      const delAllBtn = document.createElement('button');
+      delAllBtn.className = 'gn-del-bar-btn danger';
+      delAllBtn.textContent = 'マーカーごと削除';
+      delAllBtn.addEventListener('click', async () => {
+        stopTextEditForDeletion();
+        const targetId = ann.id;
+        state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== targetId);
+        await onSave();
+        state.overlapIds = state.overlapIds.filter((id) => id !== targetId);
+        onHighlightsDirty();
+        onBottomBarDirty();
+        if (state.isListOpen) onListDirty();
+
+        const nextStickyId = state.overlapIds.find((id) => {
+          const found = state.pageData.annotations.find((a) => a.id === id);
+          return found && found.note;
+        });
+        if (nextStickyId) {
+          openCardForAnnotation(nextStickyId, state.overlapIds);
+          showToast('選択レイヤーを削除しました（下の層は保持）');
+        } else {
+          hideCardImmediate();
+          showToast('マーカーごと削除しました');
+        }
+      });
+      deleteBar.appendChild(delAllBtn);
+    } else {
+      const delBlockBtn = document.createElement('button');
+      delBlockBtn.className = 'gn-del-bar-btn danger';
+      delBlockBtn.textContent = '付箋を削除';
+      delBlockBtn.addEventListener('click', async () => {
+        stopTextEditForDeletion();
+        const targetId = ann.id;
+        state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== targetId);
+        await onSave();
+        onHighlightsDirty();
+        onBottomBarDirty();
+        if (state.isListOpen) onListDirty();
+        hideCardImmediate();
+        showToast('付箋を削除しました');
+      });
+      deleteBar.appendChild(delBlockBtn);
+    }
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'gn-del-bar-btn';
+    cancelBtn.textContent = 'キャンセル';
+    cancelBtn.addEventListener('click', () => {
+      setDeleteBarOpen(false);
+    });
+    deleteBar.appendChild(cancelBtn);
+
+    deleteHeaderBtn.classList.toggle('active', isDeleteBarOpen);
+    deleteBar.classList.toggle('open', isDeleteBarOpen);
+  }
+
   function renderCardMenu(ann) {
     cardMenu.textContent = '';
 
@@ -373,59 +487,38 @@ export function createCardController({
     }
     cardMenu.appendChild(rowTpl);
 
-    // 削除アクション
-    const rowDel = document.createElement('div');
-    rowDel.className = 'gn-menu-row';
+    // 表示オプション（ヘッダーから移動した「拡大」「固定」トグル）
+    const viewDivider = document.createElement('div');
+    viewDivider.className = 'gn-menu-divider';
+    cardMenu.appendChild(viewDivider);
 
-    if (ann.targetType === 'range' && ann.colorId) {
-      const delNoteOnlyBtn = document.createElement('button');
-      delNoteOnlyBtn.className = 'gn-chip-btn';
-      delNoteOnlyBtn.textContent = '付箋のみ削除';
-      delNoteOnlyBtn.addEventListener('click', async () => {
-        if (noteHasContent(ann.note) && !window.confirm('この付箋の内容を削除しますか？（本文のマーカーは残ります）')) {
-          return;
-        }
-        ann.note = null;
-        ann.updatedAt = new Date().toISOString();
-        await onSave();
-        onHighlightsDirty();
-        onBottomBarDirty();
-        if (state.isListOpen) onListDirty();
-        closeCard();
-        showToast('付箋を削除しました（マーカーは保持）');
-      });
-      rowDel.appendChild(delNoteOnlyBtn);
-    }
+    const rowView = document.createElement('div');
+    rowView.className = 'gn-menu-row';
+    const lblV = document.createElement('span');
+    lblV.className = 'gn-menu-label';
+    lblV.textContent = '表示';
+    rowView.appendChild(lblV);
 
-    const delBtn = document.createElement('button');
-    delBtn.className = 'gn-chip-btn danger';
-    delBtn.textContent = ann.targetType === 'range' && ann.colorId ? 'マーカーごと削除' : 'この付箋を削除';
-    delBtn.addEventListener('click', async () => {
-      if (noteHasContent(ann.note) && !window.confirm('この注釈を削除しますか？')) {
-        return;
-      }
-      const targetId = ann.id;
-      state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== targetId);
-      await onSave();
-      state.overlapIds = state.overlapIds.filter((id) => id !== targetId);
-      onHighlightsDirty();
-      onBottomBarDirty();
-      if (state.isListOpen) onListDirty();
-
-      const nextStickyId = state.overlapIds.find((id) => {
-        const found = state.pageData.annotations.find((a) => a.id === id);
-        return found && found.note;
-      });
-      if (nextStickyId) {
-        openCardForAnnotation(nextStickyId, state.overlapIds);
-        showToast('選択レイヤーを削除しました（下の層は保持）');
-      } else {
-        closeCard();
-        showToast('削除しました');
-      }
+    const expandToggleBtn = document.createElement('button');
+    expandToggleBtn.className = 'gn-chip-btn' + (state.isCardExpanded ? ' active' : '');
+    expandToggleBtn.textContent = state.isCardExpanded ? '標準サイズに戻す' : 'カードを拡大';
+    expandToggleBtn.addEventListener('click', () => {
+      state.isCardExpanded = !state.isCardExpanded;
+      renderCard();
     });
-    rowDel.appendChild(delBtn);
-    cardMenu.appendChild(rowDel);
+    rowView.appendChild(expandToggleBtn);
+
+    const pinToggleBtn = document.createElement('button');
+    pinToggleBtn.className = 'gn-chip-btn' + (state.isCardPinned ? ' active' : '');
+    pinToggleBtn.textContent = state.isCardPinned ? '固定中（解除）' : '画面に固定';
+    pinToggleBtn.addEventListener('click', () => {
+      state.isCardPinned = !state.isCardPinned;
+      renderCard();
+      showToast(state.isCardPinned ? '付箋を画面に固定' : '固定を解除');
+    });
+    rowView.appendChild(pinToggleBtn);
+
+    cardMenu.appendChild(rowView);
   }
 
   function renderCard() {
@@ -436,7 +529,6 @@ export function createCardController({
     }
     card.classList.add('open');
     card.classList.toggle('expanded', state.isCardExpanded);
-    pinBtn.classList.toggle('active', state.isCardPinned);
     applyPaperStyle(ann);
 
     // 重なり切替チップ
@@ -487,11 +579,13 @@ export function createCardController({
     // 手書き面
     hwController.renderHwToolbar();
     hwController.renderHwStrokes(ann);
+    renderDeleteBar(ann);
     renderCardMenu(ann);
   }
 
   async function commitTextEditIfNeeded() {
     clearTimeout(textSaveTimer);
+    textSaveTimer = null;
     if (!state.isTextEditing) return;
     const ann = getOpenAnnotation(state);
     textEdit.blur();
@@ -518,6 +612,7 @@ export function createCardController({
     state.isTextEditing = false;
     state.hwUndoStack = [];
     state.hwRedoStack = [];
+    setDeleteBarOpen(false);
     cardMenu.classList.remove('open');
 
     if (forcedTab) {
@@ -548,11 +643,20 @@ export function createCardController({
   }
 
   async function closeCard() {
+    const closingAnn = getOpenAnnotation(state);
     await commitTextEditIfNeeded();
-    state.openAnnId = null;
-    state.overlapIds = [];
-    cardMenu.classList.remove('open');
-    card.classList.remove('open');
+
+    // 箇所指定付箋（block）が空のまま閉じられた場合は自動破棄し、空バッジを残さない
+    if (closingAnn && closingAnn.targetType === 'block' && !noteHasContent(closingAnn.note)) {
+      state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== closingAnn.id);
+      await onSave();
+      onHighlightsDirty();
+      onBottomBarDirty();
+      if (state.isListOpen) onListDirty();
+      showToast('空の箇所指定付箋を破棄しました');
+    }
+
+    hideCardImmediate();
   }
 
   // タブ切替（回転なし即時切替 ＋ キーボード解除＆保存確定）
@@ -579,17 +683,16 @@ export function createCardController({
     renderCard();
   });
 
-  menuBtn.addEventListener('click', () => cardMenu.classList.toggle('open'));
-  expandBtn.addEventListener('click', () => {
-    state.isCardExpanded = !state.isCardExpanded;
-    expandBtn.textContent = state.isCardExpanded ? '標準' : '拡大';
-    renderCard();
+  deleteHeaderBtn.addEventListener('click', () => {
+    setDeleteBarOpen(!isDeleteBarOpen);
   });
-  pinBtn.addEventListener('click', () => {
-    state.isCardPinned = !state.isCardPinned;
-    renderCard();
-    showToast(state.isCardPinned ? '付箋を画面に固定' : '固定を解除');
+
+  menuBtn.addEventListener('click', () => {
+    const nextOpen = !cardMenu.classList.contains('open');
+    if (nextOpen) setDeleteBarOpen(false);
+    cardMenu.classList.toggle('open', nextOpen);
   });
+
   closeCardBtn.addEventListener('click', () => closeCard());
 
   // パターンB テキスト編集操作

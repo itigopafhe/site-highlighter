@@ -188,6 +188,8 @@
       <ul class="checklist">
         <li><label><input type="checkbox" /><span><strong>手書き面</strong>：初期表示が「指描き：可」で指描きでき、Apple Pencil 検知で自動「ペン専用」切替＋トースト通知が出る</span></label></li>
         <li><label><input type="checkbox" /><span><strong>設定メニューと上端帯</strong>：マーカー付き付箋は「本文色（色丸）」と上端5px帯が表示され、箇所指定付箋は標準枠線になり紙色4色が1行に収まる</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>ヘッダー削除UI＆インライン確認バー</strong>：右側が <code>[削除][⋯][×]</code> 順で、削除タップ時に赤系1行確認バーが開く。「付箋だけ削除（マーカー残す）」でバッジのみ消え本文ハイライトが残る</span></label></li>
+        <li><label><input type="checkbox" /><span><strong>空の箇所指定付箋の自動破棄</strong>：箇所指定付箋を何も書かず「×」で閉じると自動破棄され、空バッジが残らない</span></label></li>
       </ul>
     </section>
 
@@ -280,6 +282,6 @@
       window.addEventListener('focus', updateStatus);
     })();
   </script>
-  <script src="./gn-sticky.bundle.js?v=20261230205925"></script>
+  <script src="./gn-sticky.bundle.js?v=20261230211659"></script>
 </body>
 </html>
