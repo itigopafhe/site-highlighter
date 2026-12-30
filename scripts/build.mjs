@@ -78,6 +78,8 @@ function buildUserscriptHeader(version, buildTime) {
     '// @grant        GM.setValue',
     '// @grant        GM.deleteValue',
     '// @grant        GM.listValues',
+    '// @updateURL    https://itigopafhe.github.io/site-highlighter/gn-sticky.user.js',
+    '// @downloadURL  https://itigopafhe.github.io/site-highlighter/gn-sticky.user.js',
     '// @run-at       document-idle',
     '// ==/UserScript==',
     ''

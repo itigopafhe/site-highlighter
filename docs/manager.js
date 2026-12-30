@@ -2049,7 +2049,7 @@
       banner.classList.add('hidden');
     } else {
       badge.className = 'mgr-conn-badge offline';
-      badge.textContent = 'Userscript未接続（localStorageモード）';
+      badge.textContent = '拡張機能未接続（お試しデータ表示）';
       banner.classList.remove('hidden');
     }
 

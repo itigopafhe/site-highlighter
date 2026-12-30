@@ -2,7 +2,7 @@
 // @name         GoodNotes風 Webマーカー＆正方形付箋
 // @namespace    gn-web-sticky
 // @version      0.2.0
-// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2026-12-30 23:25 JST)
+// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2026-12-30 23:30 JST)
 // @match        https://itigopafhe.github.io/*
 // @match        https://*/*
 // @match        http://*/*
@@ -10,13 +10,15 @@
 // @grant        GM.setValue
 // @grant        GM.deleteValue
 // @grant        GM.listValues
+// @updateURL    https://itigopafhe.github.io/site-highlighter/gn-sticky.user.js
+// @downloadURL  https://itigopafhe.github.io/site-highlighter/gn-sticky.user.js
 // @run-at       document-idle
 // ==/UserScript==
 (() => {
   'use strict';
 
   const __GN_VERSION__ = "0.2.0";
-  const __GN_BUILD_TIME__ = "2026-12-30 23:25 JST";
+  const __GN_BUILD_TIME__ = "2026-12-30 23:30 JST";
 
   // --- src/constants.js ---
   // =========================================================

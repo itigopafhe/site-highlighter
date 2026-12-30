@@ -3,33 +3,77 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Site Highlighter 実機テストページ（v0.2）</title>
+  <title>Site Highlighter | Webページにマーカー＆正方形付箋</title>
+  <meta name="description" content="Web記事の本文レイアウトを壊さず、マーカー・テキスト付箋・手書きメモを残せる軽量ツール。データはお使いの端末内のみに保存されます。" />
   <style>
     :root {
       color-scheme: light;
-      --bg: #f8fafc;
-      --surface: #ffffff;
-      --border: #e2e8f0;
-      --text: #0f172a;
-      --muted: #475569;
-      --accent: #2563eb;
-      --danger: #dc2626;
+      --bg: #F7F7F5;
+      --surface: #FFFFFF;
+      --border: #E5E7EB;
+      --text: #111827;
+      --muted: #4B5563;
+      --accent: #2563EB;
+      --accent-soft: #EFF6FF;
+      --danger: #DC2626;
+      --ok: #15803D;
+      --ok-soft: #F0FDF4;
     }
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
     body {
       margin: 0;
-      padding: 20px 16px 130px;
+      padding: 0 0 120px;
       background: var(--bg);
       color: var(--text);
       font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Segoe UI", sans-serif;
-      line-height: 1.8;
+      line-height: 1.75;
       -webkit-text-size-adjust: 100%;
     }
-    .container {
-      max-width: 760px;
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 820px;
       margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      font-weight: 800;
+      font-size: 15px;
+      color: var(--text);
+      text-decoration: none;
+    }
+    .nav {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .nav a {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+    .nav a:hover, .nav a.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 20px 16px 0;
       display: flex;
       flex-direction: column;
       gap: 20px;
@@ -38,26 +82,26 @@
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 18px 20px;
-      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+      padding: 20px 22px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
     }
     .hero-tag {
       display: inline-block;
       font-size: 12px;
       font-weight: 700;
       color: var(--accent);
-      background: #eff6ff;
+      background: var(--accent-soft);
       border-radius: 999px;
       padding: 3px 10px;
       margin-bottom: 8px;
     }
     h1 {
-      margin: 0 0 8px;
-      font-size: 24px;
+      margin: 0 0 10px;
+      font-size: 25px;
       line-height: 1.35;
     }
     h2 {
-      margin: 24px 0 10px;
+      margin: 0 0 12px;
       font-size: 19px;
       line-height: 1.4;
       padding-bottom: 6px;
@@ -70,7 +114,7 @@
     }
     p {
       margin: 0 0 14px;
-      font-size: 16px;
+      font-size: 15.5px;
     }
     ul.article-list {
       margin: 0 0 16px;
@@ -78,54 +122,125 @@
     }
     ul.article-list li {
       margin-bottom: 8px;
-      font-size: 15.5px;
+      font-size: 15px;
     }
-    a {
-      color: var(--accent);
-    }
+    a { color: var(--accent); }
     .lead {
       color: var(--muted);
-      font-size: 14px;
-      margin-bottom: 12px;
+      font-size: 14.5px;
+      margin-bottom: 14px;
     }
     .tools-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 10px;
-      margin-top: 10px;
     }
     .btn {
       appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
       border: 1px solid var(--border);
       background: #fff;
       color: var(--text);
-      border-radius: 8px;
-      padding: 8px 14px;
-      font-size: 13px;
+      border-radius: 9px;
+      padding: 9px 15px;
+      font-size: 13.5px;
       font-weight: 700;
       cursor: pointer;
+      text-decoration: none;
+    }
+    .btn-primary {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-green {
+      border-color: #86EFAC;
+      background: var(--ok-soft);
+      color: var(--ok);
     }
     .btn-danger {
-      border-color: #fca5a5;
-      background: #fef2f2;
+      border-color: #FCA5A5;
+      background: #FEF2F2;
       color: var(--danger);
     }
-    .storage-status {
-      font-size: 12px;
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-top: 8px;
+    }
+    .feature-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      background: #FAFAF9;
+    }
+    .feature-box strong {
+      display: block;
+      margin-bottom: 4px;
+      font-size: 14.5px;
+    }
+    .feature-box p {
+      margin: 0;
+      font-size: 13.5px;
       color: var(--muted);
     }
-    .checklist {
-      list-style: none;
+    .steps {
       margin: 0;
-      padding: 0;
+      padding-left: 20px;
       display: flex;
       flex-direction: column;
       gap: 8px;
+      font-size: 14.5px;
     }
-    .checklist li {
+    .privacy-note {
+      background: var(--ok-soft);
+      border: 1px solid #BBF7D0;
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 13.5px;
+      color: #14532D;
+    }
+    .news-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--accent-soft);
+      border: 1px solid #BFDBFE;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13.5px;
+    }
+    .callout {
+      background: #F3F4F6;
+      border-left: 4px solid var(--accent);
+      padding: 12px 14px;
+      border-radius: 6px;
       font-size: 14px;
-      line-height: 1.55;
+      margin: 14px 0;
+    }
+    details.dev-box {
+      font-size: 13.5px;
+      color: var(--muted);
+    }
+    details.dev-box summary {
+      cursor: pointer;
+      font-weight: 700;
+      color: var(--text);
+      padding: 4px 0;
+    }
+    .checklist {
+      list-style: none;
+      margin: 10px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
     }
     .checklist label {
       display: flex;
@@ -133,112 +248,145 @@
       gap: 8px;
       cursor: pointer;
     }
-    .checklist input[type="checkbox"] {
-      margin-top: 4px;
-      flex-shrink: 0;
-    }
-    .checklist-group-title {
-      margin: 12px 0 6px;
-      font-size: 13px;
-      font-weight: 700;
+    .storage-status {
+      font-size: 12px;
       color: var(--muted);
     }
-    .callout {
-      background: #f1f5f9;
-      border-left: 4px solid var(--accent);
-      padding: 12px 14px;
-      border-radius: 6px;
-      font-size: 14px;
-      margin: 14px 0;
+    footer {
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--muted);
+      padding: 8px 0;
     }
+    footer a { color: var(--muted); }
   </style>
 </head>
 <body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="./index.html" class="brand">Site Highlighter</a>
+      <nav class="nav" aria-label="メインナビゲーション">
+        <a href="./index.html" class="active">トップ・使い方</a>
+        <a href="./manager.html">管理サイト</a>
+        <a href="./updates.html">更新情報・ご要望</a>
+      </nav>
+    </div>
+  </header>
+
   <div class="container">
-    <header class="panel">
-      <span class="hero-tag">GitHub Pages 実機テスト環境（v0.2）</span>
-      <h1>GoodNotes風 Webマーカー＆正方形付箋</h1>
+    <section class="panel">
+      <span class="hero-tag">iPhone / iPad Safari 対応・無料・ローカル保存</span>
+      <h1>Web記事に、マーカーと正方形の付箋を。</h1>
       <p class="lead">
-        iPhone / iPad の Safari から <code>docs/gn-sticky.bundle.js</code> を直接読み込んで動作確認を行うテストページです。
-        右端の「ノート」ボタンから3区画ツールバー（マーカー／付箋／一覧）を開き、「一覧」ヘッダーでバージョンとビルド時刻が最新か確認してください。
-        旧バージョンのデータが残っている場合は、最初に下の「localStorage をリセット」を押してから検証を始めると確実です。
+        普段読んでいるWebページに、GoodNotesのようなマーカー・テキストメモ・手書き付箋を重ねて残せる軽量ツールです。
+        まずは下のデモ記事で、そのまま右端の「ノート」ボタンからお試しいただけます。
       </p>
       <div class="tools-row">
-        <a href="./gn-sticky.user.js" download="gn-sticky.user.js" class="btn" style="text-decoration:none;border-color:#86efac;background:#f0fdf4;color:#15803d;">Userscript をダウンロード</a>
-        <a href="./manager.html" class="btn" style="text-decoration:none;border-color:#bfdbfe;background:#eff6ff;color:#1d4ed8;">管理サイトを開く</a>
-        <button type="button" id="reset-storage-btn" class="btn btn-danger">localStorage をリセット</button>
-        <button type="button" id="reload-page-btn" class="btn">ページ再読み込み</button>
-        <span id="storage-status" class="storage-status">保存データ確認中...</span>
+        <a href="./gn-sticky.user.js" download="gn-sticky.user.js" class="btn btn-green">Userscript をダウンロード</a>
+        <a href="./manager.html" class="btn btn-primary">管理サイトを開く</a>
+        <a href="./updates.html" class="btn">更新情報・ご要望</a>
       </div>
-    </header>
+    </section>
 
-    <section class="panel" aria-label="動作確認チェックリスト">
-      <h2 style="margin-top: 0;">動作確認チェックリスト（v0.2）</h2>
-      <div class="checklist-group-title">マーカー＆ミニポップオーバー</div>
-      <ul class="checklist">
-        <li><label><input type="checkbox" /><span><strong>選択をマーク</strong>：本文を長押し選択し、下部バーの「選択をマーク」でハイライトが作成される（付箋はまだ作られない）</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>ミニポップオーバー</strong>：マーカーをタップすると1行ポップオーバーが画面内に収まって表示され、色変更・「＋付箋」・削除ができる</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>重ね塗り＆個別削除</strong>：長い文を黄でマークし、その一部を赤でマーク後、赤だけ削除しても下の黄が残る</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>削除ガード</strong>：中身を書いた付箋付きマーカーで「削除」を押すと「マーカーのみ削除（箇所指定付箋へ移行）／両方削除」の確認が出る</span></label></li>
-      </ul>
-      <div class="checklist-group-title">箇所指定付箋＆バッジ配置</div>
-      <ul class="checklist">
-        <li><label><input type="checkbox" /><span><strong>リンク誤爆抑止</strong>：「付箋を貼る」モードで青いリンクを含む段落をタップしてもページ遷移せず、その段落に箇所指定付箋が貼られる</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>バッジクランプ＆縦ずらし</strong>：同じ段落に複数枚付箋を貼っても右端からはみ出さず、縦に24pxずつずれて全部タップできる</span></label></li>
-      </ul>
-      <div class="checklist-group-title">手書き＆設定メニュー</div>
-      <ul class="checklist">
-        <li><label><input type="checkbox" /><span><strong>手書き面</strong>：初期表示が「指描き：可」で指描きでき、Apple Pencil 検知で自動「ペン専用」切替＋トースト通知が出る</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>設定メニューと上端帯</strong>：マーカー付き付箋は「本文色（色丸）」と上端5px帯が表示され、箇所指定付箋は標準枠線になり紙色4色が1行に収まる</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>ヘッダー削除UI＆インライン確認バー</strong>：右側が <code>[削除][⋯][×]</code> 順で、削除タップ時に赤系1行確認バーが開く。「付箋だけ削除（マーカー残す）」でバッジのみ消え本文ハイライトが残る</span></label></li>
-        <li><label><input type="checkbox" /><span><strong>空の箇所指定付箋の自動破棄</strong>：箇所指定付箋を何も書かず「×」で閉じると自動破棄され、空バッジが残らない</span></label></li>
-      </ul>
+    <div class="news-bar">
+      <span><strong>最新のお知らせ (v0.2.0)：</strong>管理サイト・手書き編集・別記事リンク移動・一覧からの削除に対応しました。</span>
+      <a href="./updates.html" style="font-weight:700;white-space:nowrap;">詳しく見る →</a>
+    </div>
+
+    <section class="panel">
+      <h2>主な特徴</h2>
+      <div class="feature-grid">
+        <div class="feature-box">
+          <strong>マーカーと付箋を分離</strong>
+          <p>文字に引くだけのマーカーと、段落へ直接貼る付箋を別々に扱えます。重ね塗りや色変更もスムーズです。</p>
+        </div>
+        <div class="feature-box">
+          <strong>テキスト＋手書きの正方形付箋</strong>
+          <p>回転なしで「テキスト」と「手書き」を即時切替。Apple Pencil の自動検知にも対応しています。</p>
+        </div>
+        <div class="feature-box">
+          <strong>管理サイトで一括整理</strong>
+          <p>保存した記事やメモを横断検索・タグ整理・手書き編集・JSONバックアップできます。</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>はじめ方（iPhone / iPad Safari）</h2>
+      <ol class="steps">
+        <li>App Store から Safari 拡張機能 <strong>「Userscripts」</strong> をインストールし、設定 → Safari → 拡張機能 で有効にします。</li>
+        <li>上の <strong>「Userscript をダウンロード」</strong> ボタンから <code>gn-sticky.user.js</code> を保存します（<code>ファイル</code> アプリの「ダウンロード」に入ります）。</li>
+        <li>Userscripts アプリで指定したフォルダへ <code>gn-sticky.user.js</code> を移動すると、一般のWebページで右端に「ノート」ボタンが表示されます。</li>
+        <li>保存したメモの検索や整理は、<a href="./manager.html">管理サイト</a>から行えます。</li>
+      </ol>
+      <div class="privacy-note" style="margin-top:14px;">
+        <strong>プライバシーについて：</strong>すべてのマーカー・付箋・手書きメモはお使いの端末内のみに保存され、外部サーバーへの送信・収集は一切行いません。大切なメモは管理サイトの JSON エクスポートでバックアップできます。
+      </div>
+      <p class="lead" style="margin:10px 0 0;font-size:13px;">
+        対応環境：iPhone / iPad Safari（Userscripts 拡張機能）、および CSS Custom Highlight API に対応したモダンブラウザ。
+      </p>
     </section>
 
     <article class="panel">
-      <h2 style="margin-top: 0;">テスト用記事：デジタル読書とWeb注釈の設計</h2>
+      <h2>お試し用デモ記事：デジタル読書とWeb注釈の設計</h2>
       <p>
-        スマートフォンやタブレットで長文のWeb記事を読む機会が増える一方で、紙のノートやGoodNotesのように「重要な箇所にマーカーを引き、必要な場所だけ付箋を貼る」体験は、標準ブラウザだけでは十分に満たされていません。
-        本ツールは、既存のWebページの本文DOM構造を一切破壊せずに、ハイライトと正方形フローティング付箋を重ねることを目指して設計されています。
+        このページ自体でも、右端の「ノート」ボタンから3区画ツールバー（マーカー／付箋／一覧）を開いて実際の使い心地を試せます。
+        スマートフォンやタブレットで長文のWeb記事を読む機会が増える一方で、「重要な箇所にマーカーを引き、必要な場所だけ付箋を貼る」体験は標準ブラウザだけでは十分に満たされていません。
       </p>
 
-      <h3>1. 本文DOMを破壊しないハイライト描画</h3>
+      <h3>1. 本文レイアウトを崩さないハイライト描画</h3>
       <p>
-        従来のWebハイライターの多くは、本文中のテキストノードを分割して <code>&lt;mark&gt;</code> や <code>&lt;span&gt;</code> を挿入する方式を採用してきました。
-        しかしこの方式では、ページ側のスクリプトやスタイルシートと競合したり、複数色のマーカーが重なった際にタグの入れ子が複雑化して削除時に崩れたりする課題があります。
-        そこで本プロジェクトでは <a href="https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API" target="_blank" rel="noopener noreferrer">CSS Custom Highlight API</a> を利用し、DOMを一切変更せずに独立したレイヤーとしてハイライトを描画しています。
+        従来のWebハイライターの多くは、本文中のテキストノードを分割してタグを挿入する方式を採用してきました。
+        本ツールでは <a href="https://developer.mozilla.org/en-US/docs/Web/API/CSS_Custom_Highlight_API" target="_blank" rel="noopener noreferrer">CSS Custom Highlight API</a> を利用し、元のページ構造を一切変更せずに独立したレイヤーとしてハイライトを描画しています。
       </p>
       <div class="callout">
-        テストのヒント：上の段落全体を「黄」でマークしたあと、段落内の「CSS Custom Highlight API」だけを「赤」で重ねてマークし、タップ時のミニポップオーバーで重なり切替と個別削除を確認してみてください。
+        お試しヒント：上の段落を「黄」でマークしたあと、「CSS Custom Highlight API」だけを「赤」で重ねてマークし、タップ時のメニューで重なり切替や個別削除を試してみてください。
       </div>
 
-      <h3>2. 箇条書きとリンクを含む段落（箇所指定付箋テスト）</h3>
+      <h3>2. リンクを含む段落へ付箋を貼る</h3>
       <p>
         「付箋を貼る」モードでは、マーカーを引かなくても段落・見出し・箇条書きに直接付箋を貼ることができます。
-        リンク誤爆抑止の確認として、下の箇条書き内にある青いリンクの上からタップしても外部ページへ飛ばずに付箋が貼れるか確認してください。
+        下の箇条書き内のリンク部分をタップしても誤ってページ遷移せず、その段落に付箋が貼られます。
       </p>
       <ul class="article-list">
-        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/ShadowRoot" target="_blank" rel="noopener noreferrer">Shadow DOM</a> を使ってホストページのCSSからUIを完全に隔離しています。</li>
-        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events" target="_blank" rel="noopener noreferrer">Pointer Events API</a> により、指タッチと Apple Pencil（<code>pointerType === 'pen'</code>）を判別します。</li>
-        <li>同じ段落に複数の付箋バッジが重なる場合、2枚目以降は縦方向へ24pxずつずらして配置されます。</li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/ShadowRoot" target="_blank" rel="noopener noreferrer">Shadow DOM</a> により、サイト側のデザインと干渉しません。</li>
+        <li><a href="https://developer.mozilla.org/en-US/docs/Web/API/Pointer_events" target="_blank" rel="noopener noreferrer">Pointer Events API</a> により、指操作と Apple Pencil を自動判別します。</li>
+        <li>同じ段落に複数の付箋を貼っても、バッジが縦にずれて重ならずに選択できます。</li>
       </ul>
 
-      <h3>3. 同じフレーズが複数回出現する文章のテスト</h3>
+      <h3>3. テキスト面と手書き面のハイブリッド付箋</h3>
       <p>
-        アンカー復元では、選択された文字列そのものだけでなく、前後の文脈（prefix / suffix）とテキストオフセットを組み合わせて最適な位置を特定します。
-        たとえば「独立レイヤー構造」というキーワードがこの段落の前半に出てきた場合と、段落の後半に再び「独立レイヤー構造」というキーワードが出てきた場合でも、前後の文脈が異なるため別々の位置として正しく復元されます。
-      </p>
-
-      <h3>4. テキスト面と手書き面のハイブリッド付箋</h3>
-      <p>
-        正方形フローティング付箋では、カードヘッダーのセグメントボタンから回転アニメーションなしで「テキスト」と「手書き」を即時切り替えられます。
-        テキスト面では閲覧状態と編集状態を明示的に分けることで、通常時はリンクのタップや文字コピーを妨げず、編集時のみキーボードとリンク挿入補助バーを表示します。
-      </p>
-      <p>
-        手書き面では 500×500 の仮想座標系を持つSVGキャンバスを採用しており、付箋を標準サイズと拡大サイズで切り替えても描画位置がずれることはありません。
-        いくつかマーカーと箇所指定付箋を作成したあと、上部の「ページ再読み込み」ボタンを押して、同じ位置に正確に復元されることをご確認ください。
+        正方形フローティング付箋は、ヘッダーの切替ボタンで「テキスト」と「手書き」を瞬時に切り替えられます。
+        テキスト面では外部URLリンクや別メモへのリンク挿入ができ、手書き面では500×500の座標系により拡大・縮小しても描画位置がずれません。
       </p>
     </article>
+
+    <section class="panel">
+      <details class="dev-box">
+        <summary>データ管理・トラブルシューティング（デモページ用）</summary>
+        <p style="margin:10px 0 8px;">このデモページに保存したお試しデータを初期化したい場合は、下のボタンを使用してください。</p>
+        <div class="tools-row">
+          <button type="button" id="reset-storage-btn" class="btn btn-danger">お試しデータをリセット</button>
+          <button type="button" id="reload-page-btn" class="btn">ページ再読み込み</button>
+          <span id="storage-status" class="storage-status">確認中...</span>
+        </div>
+        <ul class="checklist">
+          <li><label><input type="checkbox" /><span>本文選択 → 下部バー「選択をマーク」でマーカー作成</span></label></li>
+          <li><label><input type="checkbox" /><span>マーカーをタップして色変更・「＋付箋」・削除</span></label></li>
+          <li><label><input type="checkbox" /><span>「付箋を貼る」モードでリンク付き段落に付箋を作成</span></label></li>
+          <li><label><input type="checkbox" /><span>一覧モーダルからキーワード検索・削除を確認</span></label></li>
+        </ul>
+      </details>
+    </section>
+
+    <footer>
+      <p>
+        Site Highlighter v0.2.0 ・
+        <a href="./updates.html">更新情報</a> ・
+        <a href="./updates.html#feedback">ご要望・不具合報告</a> ・
+        <a href="./manager.html">管理サイト</a>
+      </p>
+    </footer>
   </div>
 
   <script>
@@ -258,16 +406,16 @@
 
       function updateStatus() {
         const keys = getGnKeys();
-        statusEl.textContent = '現在の保存キー数（__gn_*）: ' + keys.length + ' 件';
+        statusEl.textContent = '保存データ数: ' + keys.length + ' 件';
       }
 
       resetBtn.addEventListener('click', function () {
         const keys = getGnKeys();
         if (keys.length === 0) {
-          alert('削除対象の保存データはありません。');
+          statusEl.textContent = '削除対象のデータはありません。';
           return;
         }
-        if (!confirm('このテストページの保存データ（' + keys.length + ' 件）を削除して再読み込みしますか？')) {
+        if (!confirm('このデモページの保存データ（' + keys.length + ' 件）を削除して再読み込みしますか？')) {
           return;
         }
         keys.forEach(function (k) {
@@ -284,6 +432,6 @@
       window.addEventListener('focus', updateStatus);
     })();
   </script>
-  <script src="./gn-sticky.bundle.js?v=20261230232524"></script>
+  <script src="./gn-sticky.bundle.js?v=20261230233021"></script>
 </body>
 </html>

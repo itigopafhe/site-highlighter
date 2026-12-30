@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="gn-manager-app" content="1" />
   <title>Site Highlighter 管理サイト</title>
-  <link rel="stylesheet" href="./manager.css?v=20261230232524" />
+  <link rel="stylesheet" href="./manager.css?v=20261230233021" />
 </head>
 <body>
   <header class="mgr-header">
@@ -20,12 +20,13 @@
       <nav class="mgr-tabs" role="tablist" aria-label="管理メニュー">
         <button type="button" class="mgr-tab active" data-tab="library" role="tab" aria-selected="true">ライブラリ</button>
         <button type="button" class="mgr-tab" data-tab="settings" role="tab" aria-selected="false">設定・保全</button>
+        <a href="./updates.html" class="mgr-tab" style="text-decoration:none;">お知らせ</a>
       </nav>
     </div>
   </header>
 
   <div id="offline-banner" class="mgr-banner hidden" role="status">
-    <strong>Userscript未接続：</strong>現在は同一オリジンの <code>localStorage（__gn_*）</code> を読み書きしています。一般サイトの注釈を管理する場合は、<a href="./gn-sticky.user.js" download="gn-sticky.user.js" style="color:#92400e;font-weight:700;">Userscript をダウンロード</a>して Safari の Userscripts 拡張機能で有効にしてから再読み込みしてください。
+    <strong>拡張機能が未接続です：</strong>現在はデモページと同じブラウザ内の一時データのみを表示しています。一般のWebサイトで保存したメモを管理するには、<a href="./gn-sticky.user.js" download="gn-sticky.user.js" style="color:#92400e;font-weight:700;">Userscript をダウンロード</a>して Safari の Userscripts 拡張機能で有効にしてから再読み込みしてください。
   </div>
 
   <main class="mgr-main">
@@ -140,6 +141,12 @@
     </section>
   </main>
 
+  <footer style="text-align:center;padding:12px 16px 32px;font-size:12px;color:#6B7280;">
+    <a href="./index.html" style="color:#6B7280;">トップ・使い方</a> ・
+    <a href="./updates.html" style="color:#6B7280;">更新情報</a> ・
+    <a href="./updates.html#feedback" style="color:#6B7280;">ご要望・不具合報告</a>
+  </footer>
+
   <!-- 手書き拡大・編集モーダル -->
   <div id="hw-modal-backdrop" class="mgr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="手書きメモの編集">
     <div class="mgr-modal">
@@ -192,6 +199,6 @@
 
   <div id="mgr-toast" class="mgr-toast" role="status" aria-live="polite"></div>
 
-  <script src="./manager.js?v=20261230232524"></script>
+  <script src="./manager.js?v=20261230233021"></script>
 </body>
 </html>
