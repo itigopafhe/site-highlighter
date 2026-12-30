@@ -113,9 +113,26 @@ function bootstrap() {
     renderBottomBar();
   }
 
-  function jumpToAnnotationInPage(annId) {
+  async function handleCrossPageJump(targetUrlHash, annId) {
+    await storageSet(JUMP_KEY, {
+      targetUrlHash,
+      annotationId: annId,
+      createdAt: Date.now()
+    });
+    const pageEntry = state.meta && state.meta.pages && state.meta.pages[targetUrlHash];
+    if (pageEntry && pageEntry.url) {
+      showToast('別ページのメモへ移動準備中（将来拡張フック）');
+    } else {
+      showToast('別ページのリンクです（管理サイト連携後に移動対応予定）');
+    }
+  }
+
+  async function jumpToAnnotationInPage(annId) {
     const ann = state.pageData && state.pageData.annotations.find((a) => a.id === annId);
-    if (!ann) return;
+    if (!ann) {
+      showToast('リンク先のメモは削除されています');
+      return;
+    }
 
     if (ann.targetType === 'range') {
       const range = state.resolvedRanges.get(annId);
@@ -126,6 +143,9 @@ function bootstrap() {
           behavior: 'smooth'
         });
         if (!ann.note && popoverController) {
+          if (cardController && state.openAnnId) {
+            await cardController.closeCard();
+          }
           setTimeout(() => {
             const nextRect = range.getBoundingClientRect();
             popoverController.openPopover(
@@ -137,6 +157,11 @@ function bootstrap() {
           }, 260);
           return;
         }
+      } else if (!ann.note) {
+        showToast('リンク先のマーカー位置が未検出です');
+        return;
+      } else {
+        showToast('位置が未検出のため付箋のみ開きました');
       }
     } else if (ann.targetType === 'block') {
       const blockEl = state.resolvedBlocks.get(annId);
@@ -146,6 +171,8 @@ function bootstrap() {
           top: Math.max(0, rect.top + window.scrollY - 120),
           behavior: 'smooth'
         });
+      } else {
+        showToast('位置が未検出のため付箋のみ開きました');
       }
     }
 
@@ -392,6 +419,7 @@ function bootstrap() {
       if (listController) listController.renderListModal();
     },
     onJumpToAnnotation: jumpToAnnotationInPage,
+    onCrossPageJump: handleCrossPageJump,
     showToast
   });
 

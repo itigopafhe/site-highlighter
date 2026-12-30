@@ -3,9 +3,33 @@ import { createHandwritingController } from './handwriting.js';
 import { getHighlightColor, getOpenAnnotation, getPaperColor } from './state.js';
 import { createEmptyNote, noteHasContent, noteHasHandwriting, noteHasText } from './utils.js';
 
+const LINK_PICKER_FILTERS = [
+  { id: 'all', label: 'すべて' },
+  { id: 'marker', label: 'マーカー' },
+  { id: 'sticky', label: '付箋' },
+  { id: 'handwriting', label: '手書き' }
+];
+
+// [[note:annId|表示名]] および将来の [[note:urlHash/annId|表示名]] を分解
+export function parseNoteLinkTarget(rawTarget) {
+  const cleaned = String(rawTarget || '').trim();
+  const slashIdx = cleaned.indexOf('/');
+  if (slashIdx > 0 && slashIdx < cleaned.length - 1) {
+    return {
+      urlHash: cleaned.slice(0, slashIdx),
+      annId: cleaned.slice(slashIdx + 1)
+    };
+  }
+  return {
+    urlHash: null,
+    annId: cleaned
+  };
+}
+
 // =========================================================
 // 正方形フローティング付箋カード（回転なし即時切替・パターンB）
 // ヘッダー右側：[ 削除 ] [ ⋯ ] [ × ] ＋ ヘッダー直下インライン削除確認バー
+// テキスト面：「URL挿入」「メモリンク」インラインパネル（window.prompt廃止）
 // =========================================================
 export function createCardController({
   state,
@@ -16,10 +40,15 @@ export function createCardController({
   onBottomBarDirty,
   onListDirty,
   onJumpToAnnotation,
+  onCrossPageJump,
   showToast
 }) {
   let textSaveTimer = null;
   let isDeleteBarOpen = false;
+  let savedSelection = { start: 0, end: 0, text: '' };
+  let activePanelMode = null; // null | 'url' | 'note'
+  let pickerFilterType = 'all';
+  let pickerSelectedAnnId = null;
 
   const card = document.createElement('div');
   card.className = 'gn-card';
@@ -101,7 +130,7 @@ export function createCardController({
 
   // --- テキスト面（パターンB） ---
   const textPane = document.createElement('div');
-  textPane.className = 'gn-pane';
+  textPane.className = 'gn-pane gn-pane-overlay';
   paperBody.appendChild(textPane);
 
   const textToolbar = document.createElement('div');
@@ -137,6 +166,11 @@ export function createCardController({
   editFab.className = 'gn-edit-fab';
   editFab.textContent = '編集';
   textPane.appendChild(editFab);
+
+  // テキスト面内インラインパネル（URL挿入 / メモリンク）
+  const inlinePanel = document.createElement('div');
+  inlinePanel.className = 'gn-inline-panel';
+  textPane.appendChild(inlinePanel);
 
   // --- 手書き面（500x500 SVGパッド） ---
   const hwPane = document.createElement('div');
@@ -200,7 +234,7 @@ export function createCardController({
   // キーボード出現時のカード自動退避（visualViewport対応）
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', () => {
-      if (!state.openAnnId || !state.isTextEditing) return;
+      if (!state.openAnnId || !state.isTextEditing || activePanelMode) return;
       const vvHeight = window.visualViewport.height;
       const rect = card.getBoundingClientRect();
       if (rect.bottom > vvHeight - 8) {
@@ -210,9 +244,322 @@ export function createCardController({
     });
   }
 
+  function closeInlinePanel() {
+    activePanelMode = null;
+    pickerSelectedAnnId = null;
+    inlinePanel.classList.remove('open');
+    inlinePanel.textContent = '';
+  }
+
+  function captureTextareaSelection() {
+    const start = typeof textEdit.selectionStart === 'number' ? textEdit.selectionStart : textEdit.value.length;
+    const end = typeof textEdit.selectionEnd === 'number' ? textEdit.selectionEnd : start;
+    savedSelection = {
+      start,
+      end,
+      text: textEdit.value.slice(start, end)
+    };
+  }
+
+  function insertSnippetAtSavedSelection(snippet) {
+    const value = textEdit.value;
+    const start = Math.max(0, Math.min(value.length, savedSelection.start));
+    const end = Math.max(start, Math.min(value.length, savedSelection.end));
+    textEdit.value = value.slice(0, start) + snippet + value.slice(end);
+    const nextPos = start + snippet.length;
+    closeInlinePanel();
+    textEdit.focus();
+    textEdit.setSelectionRange(nextPos, nextPos);
+    textEdit.dispatchEvent(new Event('input'));
+  }
+
+  function getAnnotationShortTitle(ann) {
+    if (ann.targetType === 'range' && ann.anchor && ann.anchor.exact) {
+      return ann.anchor.exact.slice(0, 16);
+    }
+    if (ann.targetType === 'block' && ann.anchor) {
+      return (ann.anchor.headingText || ann.anchor.headText || '付箋').slice(0, 16);
+    }
+    return 'メモ';
+  }
+
+  function renderUrlInsertPanel() {
+    inlinePanel.textContent = '';
+
+    const head = document.createElement('div');
+    head.className = 'gn-panel-head';
+    const title = document.createElement('span');
+    title.textContent = 'URLリンクを挿入';
+    head.appendChild(title);
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'gn-icon-btn';
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', closeInlinePanel);
+    head.appendChild(closeBtn);
+    inlinePanel.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'gn-panel-body';
+
+    const urlField = document.createElement('div');
+    urlField.className = 'gn-panel-field';
+    const urlLabel = document.createElement('label');
+    urlLabel.className = 'gn-panel-label';
+    urlLabel.textContent = 'URL（https:// または http://）';
+    const urlInput = document.createElement('input');
+    urlInput.type = 'url';
+    urlInput.className = 'gn-panel-input';
+    urlInput.placeholder = 'https://example.com';
+    urlInput.value = /^https?:\/\//i.test(savedSelection.text.trim())
+      ? savedSelection.text.trim()
+      : 'https://';
+    urlField.appendChild(urlLabel);
+    urlField.appendChild(urlInput);
+    body.appendChild(urlField);
+
+    const labelField = document.createElement('div');
+    labelField.className = 'gn-panel-field';
+    const labelLbl = document.createElement('label');
+    labelLbl.className = 'gn-panel-label';
+    labelLbl.textContent = '表示名';
+    const labelInput = document.createElement('input');
+    labelInput.type = 'text';
+    labelInput.className = 'gn-panel-input';
+    labelInput.placeholder = '参考リンク';
+    labelInput.value = savedSelection.text.trim() || '';
+    labelField.appendChild(labelLbl);
+    labelField.appendChild(labelInput);
+    body.appendChild(labelField);
+
+    const errEl = document.createElement('div');
+    errEl.className = 'gn-panel-error';
+    body.appendChild(errEl);
+
+    inlinePanel.appendChild(body);
+
+    const actions = document.createElement('div');
+    actions.className = 'gn-panel-actions';
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'gn-chip-btn';
+    cancelBtn.textContent = 'キャンセル';
+    cancelBtn.addEventListener('click', closeInlinePanel);
+    actions.appendChild(cancelBtn);
+
+    const okBtn = document.createElement('button');
+    okBtn.className = 'gn-chip-btn active';
+    okBtn.textContent = '挿入';
+    okBtn.addEventListener('click', () => {
+      const urlVal = urlInput.value.trim();
+      if (!/^https?:\/\/\S+/i.test(urlVal)) {
+        errEl.textContent = '有効な http:// または https:// のURLを入力してください';
+        return;
+      }
+      const disp = labelInput.value.trim() || '参考リンク';
+      insertSnippetAtSavedSelection('[' + disp + '](' + urlVal + ')');
+    });
+    actions.appendChild(okBtn);
+    inlinePanel.appendChild(actions);
+
+    inlinePanel.classList.add('open');
+  }
+
+  function renderNoteLinkPickerPanel() {
+    inlinePanel.textContent = '';
+
+    const head = document.createElement('div');
+    head.className = 'gn-panel-head';
+    const title = document.createElement('span');
+    title.textContent = 'メモリンクを挿入';
+    head.appendChild(title);
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'gn-icon-btn';
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', closeInlinePanel);
+    head.appendChild(closeBtn);
+    inlinePanel.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'gn-panel-body';
+
+    // 一覧モーダルと同じ4択排他フィルタ
+    const filterSeg = document.createElement('div');
+    filterSeg.className = 'gn-list-filter-seg';
+    for (const f of LINK_PICKER_FILTERS) {
+      const fb = document.createElement('button');
+      fb.type = 'button';
+      fb.className = 'gn-list-filter-btn' + (pickerFilterType === f.id ? ' active' : '');
+      fb.textContent = f.label;
+      fb.addEventListener('click', () => {
+        pickerFilterType = f.id;
+        renderNoteLinkPickerPanel();
+      });
+      filterSeg.appendChild(fb);
+    }
+    body.appendChild(filterSeg);
+
+    // 表示名入力欄（選択中文字列があれば初期値に自動入力）
+    const labelInput = document.createElement('input');
+    labelInput.type = 'text';
+    labelInput.className = 'gn-panel-input';
+    labelInput.placeholder = '表示名（候補を選ぶと自動入力）';
+    labelInput.value =
+      inlinePanel._draftLabel !== undefined ? inlinePanel._draftLabel : savedSelection.text.trim();
+    labelInput.addEventListener('input', () => {
+      inlinePanel._draftLabel = labelInput.value;
+    });
+    body.appendChild(labelInput);
+
+    // 候補リスト（自分自身は除外）
+    const listEl = document.createElement('div');
+    listEl.className = 'gn-picker-list';
+
+    const others = (state.pageData ? state.pageData.annotations : []).filter((ann) => {
+      if (ann.id === state.openAnnId) return false;
+      if (pickerFilterType === 'marker') return ann.targetType === 'range' && Boolean(ann.colorId);
+      if (pickerFilterType === 'sticky') return Boolean(ann.note);
+      if (pickerFilterType === 'handwriting') return noteHasHandwriting(ann.note);
+      return true;
+    });
+
+    if (others.length === 0) {
+      const empty = document.createElement('div');
+      empty.style.fontSize = '12px';
+      empty.style.color = '#64748b';
+      empty.style.padding = '10px 4px';
+      empty.textContent = '該当するリンク先の候補がありません。';
+      listEl.appendChild(empty);
+    } else {
+      for (const ann of others) {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className =
+          'gn-picker-item' + (pickerSelectedAnnId === ann.id ? ' selected' : '');
+
+        const metaRow = document.createElement('div');
+        metaRow.className = 'gn-list-item-meta';
+
+        const isMarker = ann.targetType === 'range' && Boolean(ann.colorId);
+        const hasNote = Boolean(ann.note);
+        const hasHw = noteHasHandwriting(ann.note);
+
+        if (isMarker) {
+          const col = getHighlightColor(state, ann.colorId);
+          const dot = document.createElement('span');
+          dot.style.width = '10px';
+          dot.style.height = '10px';
+          dot.style.borderRadius = '50%';
+          dot.style.backgroundColor = col.hex;
+          dot.style.display = 'inline-block';
+          dot.style.flexShrink = '0';
+          metaRow.appendChild(dot);
+
+          const mPill = document.createElement('span');
+          mPill.className = 'gn-type-pill marker';
+          mPill.textContent = 'マーカー';
+          metaRow.appendChild(mPill);
+
+          if (hasNote) {
+            const sPill = document.createElement('span');
+            sPill.className = 'gn-type-pill sticky';
+            sPill.textContent = '付箋';
+            metaRow.appendChild(sPill);
+          }
+        } else {
+          const bPill = document.createElement('span');
+          bPill.className = 'gn-type-pill block';
+          bPill.textContent = '付箋のみ';
+          metaRow.appendChild(bPill);
+        }
+
+        if (hasHw) {
+          const hwPill = document.createElement('span');
+          hwPill.className = 'gn-type-pill hw';
+          hwPill.textContent = '手書き';
+          metaRow.appendChild(hwPill);
+        }
+        item.appendChild(metaRow);
+
+        const quote = document.createElement('div');
+        quote.className = 'gn-list-item-quote';
+        if (ann.targetType === 'range' && ann.anchor && ann.anchor.exact) {
+          quote.textContent = ann.anchor.exact;
+        } else if (ann.targetType === 'block' && ann.anchor) {
+          const prefix = ann.anchor.headingText ? '§ ' + ann.anchor.headingText + ' / ' : '';
+          quote.textContent = prefix + (ann.anchor.headText || '（段落）');
+        } else {
+          quote.textContent = '（注釈）';
+        }
+        item.appendChild(quote);
+
+        if (ann.note && ann.note.text && ann.note.text.body) {
+          const notePreview = document.createElement('div');
+          notePreview.className = 'gn-list-item-body';
+          notePreview.textContent = ann.note.text.body;
+          item.appendChild(notePreview);
+        }
+
+        item.addEventListener('click', () => {
+          pickerSelectedAnnId = ann.id;
+          if (!labelInput.value.trim()) {
+            const autoLabel = getAnnotationShortTitle(ann);
+            labelInput.value = autoLabel;
+            inlinePanel._draftLabel = autoLabel;
+          }
+          renderNoteLinkPickerPanel();
+        });
+        listEl.appendChild(item);
+      }
+    }
+    body.appendChild(listEl);
+    inlinePanel.appendChild(body);
+
+    const actions = document.createElement('div');
+    actions.className = 'gn-panel-actions';
+    const cancelBtn = document.createElement('button');
+    cancelBtn.className = 'gn-chip-btn';
+    cancelBtn.textContent = 'キャンセル';
+    cancelBtn.addEventListener('click', closeInlinePanel);
+    actions.appendChild(cancelBtn);
+
+    const insertBtn = document.createElement('button');
+    insertBtn.className = 'gn-chip-btn active';
+    insertBtn.textContent = '挿入';
+    insertBtn.disabled = !pickerSelectedAnnId;
+    insertBtn.style.opacity = pickerSelectedAnnId ? '1' : '0.45';
+    insertBtn.addEventListener('click', () => {
+      if (!pickerSelectedAnnId) return;
+      const target = state.pageData.annotations.find((a) => a.id === pickerSelectedAnnId);
+      if (!target) {
+        showToast('選択したメモが見つかりません');
+        return;
+      }
+      const disp = (inlinePanel._draftLabel || labelInput.value || '').trim() || getAnnotationShortTitle(target);
+      insertSnippetAtSavedSelection('[[note:' + target.id + '|' + disp + ']]');
+    });
+    actions.appendChild(insertBtn);
+    inlinePanel.appendChild(actions);
+
+    inlinePanel.classList.add('open');
+  }
+
+  function openInlinePanel(mode) {
+    captureTextareaSelection();
+    textEdit.blur();
+    activePanelMode = mode;
+    inlinePanel._draftLabel = undefined;
+    if (mode === 'url') {
+      renderUrlInsertPanel();
+    } else if (mode === 'note') {
+      pickerFilterType = 'all';
+      pickerSelectedAnnId = null;
+      renderNoteLinkPickerPanel();
+    }
+  }
+
   function stopTextEditForDeletion() {
     clearTimeout(textSaveTimer);
     textSaveTimer = null;
+    closeInlinePanel();
     if (state.isTextEditing) {
       textEdit.blur();
       state.isTextEditing = false;
@@ -229,6 +576,7 @@ export function createCardController({
   }
 
   function hideCardImmediate() {
+    closeInlinePanel();
     isDeleteBarOpen = false;
     deleteHeaderBtn.classList.remove('active');
     deleteBar.classList.remove('open');
@@ -277,7 +625,7 @@ export function createCardController({
     }
   }
 
-  // 安全なDOM生成によるパターンB閲覧レンダリング（innerHTML不使用）
+  // 安全なDOM生成によるパターンB閲覧レンダリング（innerHTML不使用・リンク切れ・横断互換対応）
   function renderSafeMarkdownText(bodyText) {
     textView.textContent = '';
     if (!bodyText || bodyText.trim().length === 0) {
@@ -297,14 +645,29 @@ export function createCardController({
         textView.appendChild(document.createTextNode(bodyText.slice(lastIndex, match.index)));
       }
       if (match[2] && match[3]) {
-        const targetId = match[2];
+        const parsed = parseNoteLinkTarget(match[2]);
         const label = match[3];
+        const isCrossPage = Boolean(parsed.urlHash && parsed.urlHash !== state.currentUrlHash);
+        const localExists =
+          !isCrossPage &&
+          Boolean(state.pageData && state.pageData.annotations.some((a) => a.id === parsed.annId));
+
         const a = document.createElement('a');
-        a.className = 'gn-int-link';
-        a.textContent = '↗ ' + label;
+        a.className = 'gn-int-link' + (!isCrossPage && !localExists ? ' broken' : '');
+        a.textContent = (isCrossPage ? '⇄ ' : '↗ ') + label;
         a.addEventListener('click', (e) => {
           e.preventDefault();
-          onJumpToAnnotation(targetId);
+          if (isCrossPage) {
+            if (onCrossPageJump) {
+              onCrossPageJump(parsed.urlHash, parsed.annId);
+            }
+            return;
+          }
+          if (!state.pageData.annotations.some((item) => item.id === parsed.annId)) {
+            showToast('リンク先のメモは削除されています');
+            return;
+          }
+          onJumpToAnnotation(parsed.annId);
         });
         textView.appendChild(a);
       } else if (match[4] && match[5]) {
@@ -573,6 +936,7 @@ export function createCardController({
     if (state.isTextEditing) {
       textEdit.value = ann.note.text.body || '';
     } else {
+      closeInlinePanel();
       renderSafeMarkdownText(ann.note.text.body || '');
     }
 
@@ -586,6 +950,7 @@ export function createCardController({
   async function commitTextEditIfNeeded() {
     clearTimeout(textSaveTimer);
     textSaveTimer = null;
+    closeInlinePanel();
     if (!state.isTextEditing) return;
     const ann = getOpenAnnotation(state);
     textEdit.blur();
@@ -612,6 +977,7 @@ export function createCardController({
     state.isTextEditing = false;
     state.hwUndoStack = [];
     state.hwRedoStack = [];
+    closeInlinePanel();
     setDeleteBarOpen(false);
     cardMenu.classList.remove('open');
 
@@ -720,49 +1086,12 @@ export function createCardController({
     }, 500);
   });
 
-  function insertAtCursor(snippet) {
-    const start = textEdit.selectionStart || 0;
-    const end = textEdit.selectionEnd || 0;
-    const before = textEdit.value.slice(0, start);
-    const after = textEdit.value.slice(end);
-    textEdit.value = before + snippet + after;
-    const nextPos = start + snippet.length;
-    textEdit.setSelectionRange(nextPos, nextPos);
-    textEdit.focus();
-    textEdit.dispatchEvent(new Event('input'));
-  }
+  // URL挿入・メモリンクはインラインパネルで処理（pointerdownで選択解除を防止）
+  insertUrlBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+  insertUrlBtn.addEventListener('click', () => openInlinePanel('url'));
 
-  insertUrlBtn.addEventListener('click', () => {
-    const url = window.prompt('リンク先のURLを入力してください（https://...）', 'https://');
-    if (!url || !/^https?:\/\//.test(url.trim())) return;
-    const label = window.prompt('表示するリンク名を入力してください', '参考リンク') || '参考リンク';
-    insertAtCursor('[' + label.trim() + '](' + url.trim() + ')');
-  });
-
-  insertNoteBtn.addEventListener('click', () => {
-    const others = state.pageData.annotations.filter((a) => a.id !== state.openAnnId);
-    if (others.length === 0) {
-      showToast('リンク先となる他のメモがまだありません');
-      return;
-    }
-    const listText = others
-      .map((a, idx) => {
-        const title = a.anchor
-          ? (a.anchor.exact || a.anchor.headText || '箇所指定付箋').slice(0, 18)
-          : (a.note && a.note.text.body.slice(0, 18)) || '付箋';
-        return idx + 1 + ': ' + title;
-      })
-      .join('\n');
-    const picked = window.prompt('ジャンプ先の番号を選んでください\n' + listText, '1');
-    const index = parseInt(picked, 10) - 1;
-    if (isNaN(index) || index < 0 || index >= others.length) return;
-    const target = others[index];
-    const defaultName = target.anchor
-      ? (target.anchor.exact || target.anchor.headText || '関連メモ').slice(0, 14)
-      : '関連メモ';
-    const label = window.prompt('表示名を入力してください', defaultName) || defaultName;
-    insertAtCursor('[[note:' + target.id + '|' + label.trim() + ']]');
-  });
+  insertNoteBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+  insertNoteBtn.addEventListener('click', () => openInlinePanel('note'));
 
   return {
     openCardForAnnotation,

@@ -553,6 +553,108 @@ export const UI_STYLES = `
     font-weight: 600;
     cursor: pointer;
   }
+  .gn-text-view a.gn-int-link.broken {
+    background: #f1f5f9;
+    color: #94a3b8;
+    text-decoration: line-through;
+  }
+  /* テキスト面インラインパネル（URL挿入 / メモリンク） */
+  .gn-pane-overlay {
+    position: relative;
+  }
+  .gn-inline-panel {
+    position: absolute;
+    inset: 0;
+    z-index: 20;
+    display: none;
+    flex-direction: column;
+    background: rgba(255, 255, 255, 0.98);
+    color: #111827;
+    overflow: hidden;
+  }
+  .gn-inline-panel.open {
+    display: flex;
+  }
+  .gn-panel-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 7px 10px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .gn-panel-body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .gn-panel-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .gn-panel-label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+  }
+  .gn-panel-input {
+    width: 100%;
+    border: 1px solid #cbd5e1;
+    border-radius: 7px;
+    padding: 7px 9px;
+    font-size: 13px;
+    color: #0f172a;
+    background: #fff;
+    outline: none;
+  }
+  .gn-panel-input:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+  }
+  .gn-panel-error {
+    font-size: 11px;
+    color: #b91c1c;
+    min-height: 14px;
+  }
+  .gn-panel-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    padding: 8px 10px;
+    border-top: 1px solid #e2e8f0;
+    background: #f8fafc;
+    flex-shrink: 0;
+  }
+  .gn-picker-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .gn-picker-item {
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    padding: 7px 9px;
+    background: #fff;
+    text-align: left;
+    cursor: pointer;
+  }
+  .gn-picker-item.selected {
+    border-color: #2563eb;
+    background: #eff6ff;
+    box-shadow: 0 0 0 1px #2563eb;
+  }
   .gn-placeholder {
     color: #9ca3af;
     font-size: 13px;
