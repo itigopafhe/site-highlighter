@@ -111,7 +111,7 @@
 
   function matchesFilters(ann, filterIds) {
     if (!Array.isArray(filterIds) || filterIds.length === 0) return true;
-    return filterIds.every((id) => matchesSingleFilter(ann, id));
+    return filterIds.some((id) => matchesSingleFilter(ann, id));
   }
 
   function toggleFilterSelection(currentIds, clickedId) {
