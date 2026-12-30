@@ -73,3 +73,36 @@ export function noteHasHandwriting(note) {
 export function noteHasContent(note) {
   return noteHasText(note) || noteHasHandwriting(note);
 }
+
+export function normalizeInputUrl(rawInput) {
+  const trimmed = String(rawInput || '').trim();
+  if (!trimmed) {
+    return { ok: false, error: 'URLを入力してください' };
+  }
+
+  // https://https://... などの二重スキームを1つへ正規化
+  let candidate = trimmed.replace(/^(https?:\/\/){2,}/i, (match) => {
+    const schemes = match.match(/https?:\/\//ig);
+    return schemes ? schemes[schemes.length - 1] : 'https://';
+  });
+
+  // スキーム省略時（他の危険スキーム javascript: / data: 等は除外）に https:// を補完
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(candidate)) {
+    candidate = 'https://' + candidate;
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(candidate);
+  } catch {
+    return { ok: false, error: '有効なURLの形式ではありません' };
+  }
+
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, error: 'http:// または https:// のURLのみ挿入できます' };
+  }
+
+  // Markdownリンク記法 [表示名](URL) 崩れ防止のため ( ) をエスケープ
+  const safeUrl = candidate.replace(/\(/g, '%28').replace(/\)/g, '%29');
+  return { ok: true, url: safeUrl };
+}

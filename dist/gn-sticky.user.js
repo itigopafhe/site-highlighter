@@ -2,7 +2,7 @@
 // @name         GoodNotes風 Webマーカー＆正方形付箋
 // @namespace    gn-web-sticky
 // @version      0.2.0
-// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2026-12-30 21:28 JST)
+// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2026-12-30 22:02 JST)
 // @match        https://*/*
 // @match        http://*/*
 // @grant        GM.getValue
@@ -13,7 +13,7 @@
   'use strict';
 
   const __GN_VERSION__ = "0.2.0";
-  const __GN_BUILD_TIME__ = "2026-12-30 21:28 JST";
+  const __GN_BUILD_TIME__ = "2026-12-30 22:02 JST";
 
   // --- src/constants.js ---
   // =========================================================
@@ -144,6 +144,39 @@
   
   function noteHasContent(note) {
     return noteHasText(note) || noteHasHandwriting(note);
+  }
+  
+  function normalizeInputUrl(rawInput) {
+    const trimmed = String(rawInput || '').trim();
+    if (!trimmed) {
+      return { ok: false, error: 'URLを入力してください' };
+    }
+  
+    // https://https://... などの二重スキームを1つへ正規化
+    let candidate = trimmed.replace(/^(https?:\/\/){2,}/i, (match) => {
+      const schemes = match.match(/https?:\/\//ig);
+      return schemes ? schemes[schemes.length - 1] : 'https://';
+    });
+  
+    // スキーム省略時（他の危険スキーム javascript: / data: 等は除外）に https:// を補完
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(candidate)) {
+      candidate = 'https://' + candidate;
+    }
+  
+    let parsed;
+    try {
+      parsed = new URL(candidate);
+    } catch {
+      return { ok: false, error: '有効なURLの形式ではありません' };
+    }
+  
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { ok: false, error: 'http:// または https:// のURLのみ挿入できます' };
+    }
+  
+    // Markdownリンク記法 [表示名](URL) 崩れ防止のため ( ) をエスケープ
+    const safeUrl = candidate.replace(/\(/g, '%28').replace(/\)/g, '%29');
+    return { ok: true, url: safeUrl };
   }
 
   // --- src/state.js ---
@@ -2594,7 +2627,7 @@
       urlInput.placeholder = 'https://example.com';
       urlInput.value = /^https?:\/\//i.test(savedSelection.text.trim())
         ? savedSelection.text.trim()
-        : 'https://';
+        : '';
       urlField.appendChild(urlLabel);
       urlField.appendChild(urlInput);
       body.appendChild(urlField);
@@ -2631,13 +2664,14 @@
       okBtn.className = 'gn-chip-btn active';
       okBtn.textContent = '挿入';
       okBtn.addEventListener('click', () => {
-        const urlVal = urlInput.value.trim();
-        if (!/^https?:\/\/\S+/i.test(urlVal)) {
-          errEl.textContent = '有効な http:// または https:// のURLを入力してください';
+        const normalized = normalizeInputUrl(urlInput.value);
+        if (!normalized.ok) {
+          errEl.textContent = normalized.error;
           return;
         }
+        errEl.textContent = '';
         const disp = labelInput.value.trim() || '参考リンク';
-        insertSnippetAtSavedSelection('[' + disp + '](' + urlVal + ')');
+        insertSnippetAtSavedSelection('[' + disp + '](' + normalized.url + ')');
       });
       actions.appendChild(okBtn);
       inlinePanel.appendChild(actions);

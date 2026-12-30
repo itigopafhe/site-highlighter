@@ -1,7 +1,7 @@
 import { PAPER_TEMPLATES, SVG_NS } from './constants.js';
 import { createHandwritingController } from './handwriting.js';
 import { getHighlightColor, getOpenAnnotation, getPaperColor } from './state.js';
-import { createEmptyNote, noteHasContent, noteHasHandwriting, noteHasText } from './utils.js';
+import { createEmptyNote, normalizeInputUrl, noteHasContent, noteHasHandwriting, noteHasText } from './utils.js';
 
 const LINK_PICKER_FILTERS = [
   { id: 'all', label: 'すべて' },
@@ -312,7 +312,7 @@ export function createCardController({
     urlInput.placeholder = 'https://example.com';
     urlInput.value = /^https?:\/\//i.test(savedSelection.text.trim())
       ? savedSelection.text.trim()
-      : 'https://';
+      : '';
     urlField.appendChild(urlLabel);
     urlField.appendChild(urlInput);
     body.appendChild(urlField);
@@ -349,13 +349,14 @@ export function createCardController({
     okBtn.className = 'gn-chip-btn active';
     okBtn.textContent = '挿入';
     okBtn.addEventListener('click', () => {
-      const urlVal = urlInput.value.trim();
-      if (!/^https?:\/\/\S+/i.test(urlVal)) {
-        errEl.textContent = '有効な http:// または https:// のURLを入力してください';
+      const normalized = normalizeInputUrl(urlInput.value);
+      if (!normalized.ok) {
+        errEl.textContent = normalized.error;
         return;
       }
+      errEl.textContent = '';
       const disp = labelInput.value.trim() || '参考リンク';
-      insertSnippetAtSavedSelection('[' + disp + '](' + urlVal + ')');
+      insertSnippetAtSavedSelection('[' + disp + '](' + normalized.url + ')');
     });
     actions.appendChild(okBtn);
     inlinePanel.appendChild(actions);
