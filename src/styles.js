@@ -642,6 +642,22 @@ export const UI_STYLES = `
     flex-direction: column;
     gap: 6px;
   }
+  .gn-picker-scope-seg {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border-radius: 9px;
+    background: #e2e8f0;
+  }
+  .gn-picker-article-tag {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #2563eb;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .gn-picker-item {
     border: 1px solid #e2e8f0;
     border-radius: 8px;

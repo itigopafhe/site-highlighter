@@ -610,6 +610,12 @@
               return;
             }
             await selectArticle(parsed.urlHash);
+            const targetEl = document.querySelector('[data-ann-id="' + parsed.annId + '"]');
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              targetEl.classList.add('mgr-ann-highlight');
+              setTimeout(() => targetEl.classList.remove('mgr-ann-highlight'), 1400);
+            }
             return;
           }
           if (!targetExists) {

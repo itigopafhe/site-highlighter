@@ -121,16 +121,34 @@ function bootstrap() {
   }
 
   async function handleCrossPageJump(targetUrlHash, annId) {
+    const pageEntry = state.meta && state.meta.pages && state.meta.pages[targetUrlHash];
+    if (!pageEntry || !pageEntry.url) {
+      showToast('リンク先の記事が見つかりません');
+      return;
+    }
+    let safeUrl = '';
+    try {
+      const parsed = new URL(pageEntry.url);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+        safeUrl = parsed.href;
+      }
+    } catch {
+      safeUrl = '';
+    }
+    if (!safeUrl) {
+      showToast('リンク先のURLが無効です');
+      return;
+    }
     await storageSet(JUMP_KEY, {
       targetUrlHash,
       annotationId: annId,
       createdAt: Date.now()
     });
-    const pageEntry = state.meta && state.meta.pages && state.meta.pages[targetUrlHash];
-    if (pageEntry && pageEntry.url) {
-      showToast('別ページのメモへ移動準備中（将来拡張フック）');
+    const opened = window.open(safeUrl, '_blank', 'noopener,noreferrer');
+    if (opened) {
+      showToast('リンク先の記事を新しいタブで開きました');
     } else {
-      showToast('別ページのリンクです（管理サイト連携後に移動対応予定）');
+      showToast('ポップアップがブロックされました。リンク先の記事を手動で開いてください');
     }
   }
 
@@ -663,9 +681,14 @@ function bootstrap() {
     renderBottomBar();
     highlightRenderer.renderHighlightsAndBadges();
 
-    // 他ページからの内部ジャンプ受け取り（将来拡張用フック）
+    // 他ページ／管理サイトからの内部ジャンプ受け取り（60秒TTL）
     const intent = await storageGet(JUMP_KEY, null);
-    if (intent && intent.annotationId && Date.now() - intent.createdAt < 30000) {
+    if (
+      intent &&
+      intent.annotationId &&
+      Date.now() - intent.createdAt < 60000 &&
+      (!intent.targetUrlHash || intent.targetUrlHash === state.currentUrlHash)
+    ) {
       const exists = state.pageData.annotations.some((a) => a.id === intent.annotationId);
       if (exists) {
         await storageSet(JUMP_KEY, null);

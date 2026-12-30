@@ -1,6 +1,7 @@
 import { PAPER_TEMPLATES, SVG_NS } from './constants.js';
 import { createHandwritingController } from './handwriting.js';
 import { getHighlightColor, getOpenAnnotation, getPaperColor } from './state.js';
+import { loadPageDataByHash } from './storage.js';
 import { createEmptyNote, normalizeInputUrl, noteHasContent, noteHasHandwriting, noteHasText } from './utils.js';
 
 const LINK_PICKER_FILTERS = [
@@ -48,7 +49,11 @@ export function createCardController({
   let savedSelection = { start: 0, end: 0, text: '' };
   let activePanelMode = null; // null | 'url' | 'note'
   let pickerFilterTypes = [];
+  let pickerScope = 'current';
   let pickerSelectedAnnId = null;
+  let pickerSelectedUrlHash = null;
+  let otherPageCandidates = null;
+  let otherPageLoading = false;
 
   const card = document.createElement('div');
   card.className = 'gn-card';
@@ -382,6 +387,44 @@ export function createCardController({
     const body = document.createElement('div');
     body.className = 'gn-panel-body';
 
+    // 対象範囲切替（このページ / 他の記事）
+    const scopeSeg = document.createElement('div');
+    scopeSeg.className = 'gn-picker-scope-seg';
+    for (const sc of [
+      { id: 'current', label: 'このページ' },
+      { id: 'other', label: '他の記事' }
+    ]) {
+      const sb = document.createElement('button');
+      sb.type = 'button';
+      sb.className = 'gn-list-filter-btn' + (pickerScope === sc.id ? ' active' : '');
+      sb.textContent = sc.label;
+      sb.addEventListener('click', async () => {
+        pickerScope = sc.id;
+        pickerSelectedAnnId = null;
+        pickerSelectedUrlHash = null;
+        if (sc.id === 'other' && otherPageCandidates === null && !otherPageLoading) {
+          otherPageLoading = true;
+          renderNoteLinkPickerPanel();
+          const pages = (state.meta && state.meta.pages) || {};
+          const collected = [];
+          for (const [hash, entry] of Object.entries(pages)) {
+            if (hash === state.currentUrlHash) continue;
+            const pd = await loadPageDataByHash(hash);
+            if (!pd || !Array.isArray(pd.annotations)) continue;
+            const pageTitle = pd.title || (entry && entry.title) || pd.url || hash;
+            for (const ann of pd.annotations) {
+              collected.push({ urlHash: hash, pageTitle, ann });
+            }
+          }
+          otherPageCandidates = collected;
+          otherPageLoading = false;
+        }
+        renderNoteLinkPickerPanel();
+      });
+      scopeSeg.appendChild(sb);
+    }
+    body.appendChild(scopeSeg);
+
     // 一覧モーダルと同じ4択フィルタ（OR複数選択対応）
     const filterSeg = document.createElement('div');
     filterSeg.className = 'gn-list-filter-seg';
@@ -423,8 +466,14 @@ export function createCardController({
     const listEl = document.createElement('div');
     listEl.className = 'gn-picker-list';
 
-    const others = (state.pageData ? state.pageData.annotations : []).filter((ann) => {
-      if (ann.id === state.openAnnId) return false;
+    const baseCandidates =
+      pickerScope === 'other'
+        ? otherPageCandidates || []
+        : (state.pageData ? state.pageData.annotations : [])
+            .filter((ann) => ann.id !== state.openAnnId)
+            .map((ann) => ({ urlHash: state.currentUrlHash, pageTitle: '', ann }));
+
+    const candidates = baseCandidates.filter(({ ann }) => {
       if (pickerFilterTypes.length === 0) return true;
       return pickerFilterTypes.some((id) => {
         if (id === 'marker') return ann.targetType === 'range' && Boolean(ann.colorId);
@@ -434,19 +483,37 @@ export function createCardController({
       });
     });
 
-    if (others.length === 0) {
+    if (pickerScope === 'other' && otherPageLoading) {
+      const loading = document.createElement('div');
+      loading.style.fontSize = '12px';
+      loading.style.color = '#64748b';
+      loading.style.padding = '10px 4px';
+      loading.textContent = '他の記事を読み込み中...';
+      listEl.appendChild(loading);
+    } else if (candidates.length === 0) {
       const empty = document.createElement('div');
       empty.style.fontSize = '12px';
       empty.style.color = '#64748b';
       empty.style.padding = '10px 4px';
-      empty.textContent = '該当するリンク先の候補がありません。';
+      empty.textContent =
+        pickerScope === 'other'
+          ? '他の記事に該当する候補がありません。'
+          : '該当するリンク先の候補がありません。';
       listEl.appendChild(empty);
     } else {
-      for (const ann of others) {
+      for (const entry of candidates) {
+        const { urlHash: candHash, pageTitle: candTitle, ann } = entry;
         const item = document.createElement('button');
         item.type = 'button';
-        item.className =
-          'gn-picker-item' + (pickerSelectedAnnId === ann.id ? ' selected' : '');
+        const isSelected =
+          pickerSelectedAnnId === ann.id && pickerSelectedUrlHash === candHash;
+        item.className = 'gn-picker-item' + (isSelected ? ' selected' : '');
+        if (pickerScope === 'other' && candTitle) {
+          const artTag = document.createElement('div');
+          artTag.className = 'gn-picker-article-tag';
+          artTag.textContent = candTitle;
+          item.appendChild(artTag);
+        }
 
         const metaRow = document.createElement('div');
         metaRow.className = 'gn-list-item-meta';
@@ -513,6 +580,7 @@ export function createCardController({
 
         item.addEventListener('click', () => {
           pickerSelectedAnnId = ann.id;
+          pickerSelectedUrlHash = candHash;
           if (!labelInput.value.trim()) {
             const autoLabel = getAnnotationShortTitle(ann);
             labelInput.value = autoLabel;
@@ -541,13 +609,25 @@ export function createCardController({
     insertBtn.style.opacity = pickerSelectedAnnId ? '1' : '0.45';
     insertBtn.addEventListener('click', () => {
       if (!pickerSelectedAnnId) return;
-      const target = state.pageData.annotations.find((a) => a.id === pickerSelectedAnnId);
+      const isOther =
+        pickerSelectedUrlHash && pickerSelectedUrlHash !== state.currentUrlHash;
+      const targetEntry = isOther
+        ? (otherPageCandidates || []).find(
+            (c) => c.urlHash === pickerSelectedUrlHash && c.ann.id === pickerSelectedAnnId
+          )
+        : null;
+      const target = isOther
+        ? targetEntry && targetEntry.ann
+        : state.pageData.annotations.find((a) => a.id === pickerSelectedAnnId);
       if (!target) {
         showToast('選択したメモが見つかりません');
         return;
       }
-      const disp = (inlinePanel._draftLabel || labelInput.value || '').trim() || getAnnotationShortTitle(target);
-      insertSnippetAtSavedSelection('[[note:' + target.id + '|' + disp + ']]');
+      const disp =
+        (inlinePanel._draftLabel || labelInput.value || '').trim() ||
+        getAnnotationShortTitle(target);
+      const tokenTarget = isOther ? pickerSelectedUrlHash + '/' + target.id : target.id;
+      insertSnippetAtSavedSelection('[[note:' + tokenTarget + '|' + disp + ']]');
     });
     actions.appendChild(insertBtn);
     inlinePanel.appendChild(actions);
@@ -564,7 +644,11 @@ export function createCardController({
       renderUrlInsertPanel();
     } else if (mode === 'note') {
       pickerFilterTypes = [];
+      pickerScope = 'current';
       pickerSelectedAnnId = null;
+      pickerSelectedUrlHash = null;
+      otherPageCandidates = null;
+      otherPageLoading = false;
       renderNoteLinkPickerPanel();
     }
   }
@@ -661,12 +745,16 @@ export function createCardController({
         const parsed = parseNoteLinkTarget(match[2]);
         const label = match[3];
         const isCrossPage = Boolean(parsed.urlHash && parsed.urlHash !== state.currentUrlHash);
+        const crossExists =
+          isCrossPage &&
+          Boolean(state.meta && state.meta.pages && state.meta.pages[parsed.urlHash]);
         const localExists =
           !isCrossPage &&
           Boolean(state.pageData && state.pageData.annotations.some((a) => a.id === parsed.annId));
 
         const a = document.createElement('a');
-        a.className = 'gn-int-link' + (!isCrossPage && !localExists ? ' broken' : '');
+        a.className =
+          'gn-int-link' + ((isCrossPage ? !crossExists : !localExists) ? ' broken' : '');
         a.textContent = (isCrossPage ? '⇄ ' : '↗ ') + label;
         a.addEventListener('click', (e) => {
           e.preventDefault();
