@@ -855,3 +855,94 @@ body {
   box-shadow: 0 0 0 2px var(--accent);
   transition: box-shadow 0.25s ease;
 }
+
+/* 手書き拡大・編集モーダル */
+.mgr-hw-thumb {
+  cursor: pointer;
+}
+.mgr-hw-thumb:hover {
+  border-color: var(--accent);
+}
+.mgr-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(15, 23, 42, 0.48);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.mgr-modal {
+  width: min(96vw, 520px);
+  max-height: 94vh;
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+}
+.mgr-modal-head,
+.mgr-modal-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.mgr-modal-title {
+  font-size: 14px;
+  font-weight: 700;
+}
+.mgr-hw-canvas-wrap {
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  border-radius: 10px;
+  overflow: hidden;
+  touch-action: none;
+}
+.mgr-hw-canvas-wrap svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: crosshair;
+}
+.mgr-hw-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.hw-tool-btn.active {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.mgr-hw-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 1px #cbd5e1;
+  cursor: pointer;
+  padding: 0;
+}
+.mgr-hw-swatch.active {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.mgr-hw-color-input {
+  width: 28px;
+  height: 24px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 1px;
+  background: #fff;
+  cursor: pointer;
+}

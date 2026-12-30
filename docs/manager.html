@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="gn-manager-app" content="1" />
   <title>Site Highlighter 管理サイト</title>
-  <link rel="stylesheet" href="./manager.css?v=20261230225739" />
+  <link rel="stylesheet" href="./manager.css?v=20261230232320" />
 </head>
 <body>
   <header class="mgr-header">
@@ -137,8 +137,58 @@
     </section>
   </main>
 
+  <!-- 手書き拡大・編集モーダル -->
+  <div id="hw-modal-backdrop" class="mgr-modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="手書きメモの編集">
+    <div class="mgr-modal">
+      <div class="mgr-modal-head">
+        <span id="hw-modal-title" class="mgr-modal-title">手書きメモ</span>
+        <button id="hw-modal-close" type="button" class="mgr-btn sm" aria-label="閉じる">×</button>
+      </div>
+      <div id="hw-modal-canvas-wrap" class="mgr-hw-canvas-wrap">
+        <svg id="hw-modal-svg" viewBox="0 0 500 500" aria-label="手書きキャンバス"></svg>
+      </div>
+      <div class="mgr-hw-toolbar">
+        <div class="mgr-inline-actions">
+          <button type="button" class="mgr-btn sm hw-tool-btn active" data-tool="pen">ペン</button>
+          <button type="button" class="mgr-btn sm hw-tool-btn" data-tool="marker">蛍光</button>
+          <button type="button" class="mgr-btn sm hw-tool-btn" data-tool="eraser">消しゴム</button>
+        </div>
+        <div class="mgr-inline-actions">
+          <button type="button" class="mgr-hw-swatch active" data-color="#1E293B" style="background:#1E293B;" aria-label="黒"></button>
+          <button type="button" class="mgr-hw-swatch" data-color="#DC2626" style="background:#DC2626;" aria-label="赤"></button>
+          <button type="button" class="mgr-hw-swatch" data-color="#2563EB" style="background:#2563EB;" aria-label="青"></button>
+          <button type="button" class="mgr-hw-swatch" data-color="#15803D" style="background:#15803D;" aria-label="緑"></button>
+          <input id="hw-color-picker" type="color" value="#1E293B" class="mgr-hw-color-input" aria-label="カスタム色" />
+        </div>
+        <label class="mgr-alpha-label">
+          <span>太さ</span>
+          <input id="hw-width-slider" type="range" min="1" max="12" step="0.5" value="3" />
+          <span id="hw-width-value">3</span>
+        </label>
+      </div>
+      <div id="hw-clear-confirm" class="mgr-confirm-bar hidden">
+        <span>手書きをすべて消去しますか？</span>
+        <div class="mgr-inline-actions">
+          <button id="hw-clear-yes" type="button" class="mgr-btn sm danger solid">消去する</button>
+          <button id="hw-clear-no" type="button" class="mgr-btn sm">キャンセル</button>
+        </div>
+      </div>
+      <div class="mgr-modal-foot">
+        <div class="mgr-inline-actions">
+          <button id="hw-undo-btn" type="button" class="mgr-btn sm">戻す</button>
+          <button id="hw-redo-btn" type="button" class="mgr-btn sm">進む</button>
+          <button id="hw-clear-btn" type="button" class="mgr-btn sm danger">全消去</button>
+        </div>
+        <div class="mgr-inline-actions">
+          <button id="hw-cancel-btn" type="button" class="mgr-btn sm">キャンセル</button>
+          <button id="hw-save-btn" type="button" class="mgr-btn sm primary">保存</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div id="mgr-toast" class="mgr-toast" role="status" aria-live="polite"></div>
 
-  <script src="./manager.js?v=20261230225739"></script>
+  <script src="./manager.js?v=20261230232320"></script>
 </body>
 </html>

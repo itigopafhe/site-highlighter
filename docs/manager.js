@@ -532,39 +532,177 @@
     }
   }
 
-  function createHandwritingThumbnail(note) {
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function strokePointsToPathD(pts) {
+    if (!Array.isArray(pts) || pts.length === 0) return '';
+    // フラット配列 [x0, y0, x1, y1, ...]（src/handwriting.js 準拠）
+    if (typeof pts[0] === 'number') {
+      if (pts.length < 2) return '';
+      if (pts.length === 2) {
+        const x = Number(pts[0] || 0).toFixed(1);
+        const y = Number(pts[1] || 0).toFixed(1);
+        return 'M' + x + ',' + y + ' L' + x + ',' + y;
+      }
+      const parts = [];
+      for (let i = 0; i + 1 < pts.length; i += 2) {
+        parts.push((i === 0 ? 'M' : 'L') + Number(pts[i] || 0).toFixed(1) + ',' + Number(pts[i + 1] || 0).toFixed(1));
+      }
+      return parts.join(' ');
+    }
+    // 互換オブジェクト配列 [{x, y}, ...]
+    return pts
+      .map((p, i) => (i === 0 ? 'M' : 'L') + Number(p.x || 0).toFixed(1) + ',' + Number(p.y || 0).toFixed(1))
+      .join(' ');
+  }
+
+  function createStrokePathEl(stroke) {
+    const d = strokePointsToPathD(stroke && stroke.points);
+    if (!d) return null;
+    const path = document.createElementNS(SVG_NS, 'path');
+    path.setAttribute('d', d);
+    path.setAttribute('fill', 'none');
+    path.setAttribute('stroke', stroke.color || '#1E293B');
+    path.setAttribute('stroke-width', String(stroke.width || 2.5));
+    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-linejoin', 'round');
+    const opacity =
+      typeof stroke.opacity === 'number'
+        ? stroke.opacity
+        : stroke.tool === 'marker' || stroke.tool === 'highlighter'
+          ? 0.42
+          : 1.0;
+    path.setAttribute('stroke-opacity', String(opacity));
+    return path;
+  }
+
+  function createHandwritingThumbnail(note, onClick) {
     const thumb = document.createElement('div');
     thumb.className = 'mgr-hw-thumb';
+    thumb.title = 'タップして拡大・編集';
     const paper = getPaperColor(note && note.paperColorId);
     const pattern = (note && note.pattern) || 'grid';
     applyPaperPattern(thumb, paper, pattern);
 
-    const ns = 'http://www.w3.org/2000/svg';
-    const svg = document.createElementNS(ns, 'svg');
+    const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', '0 0 500 500');
 
     const strokes = (note && note.handwriting && note.handwriting.strokes) || [];
     for (const stroke of strokes) {
-      if (!stroke || !Array.isArray(stroke.points) || stroke.points.length === 0) continue;
-      const pts = stroke.points;
-      const d = pts
-        .map((p, i) => (i === 0 ? 'M' : 'L') + Number(p.x || 0).toFixed(1) + ',' + Number(p.y || 0).toFixed(1))
-        .join(' ');
-      const path = document.createElementNS(ns, 'path');
-      path.setAttribute('d', d);
-      path.setAttribute('fill', 'none');
-      path.setAttribute('stroke', stroke.color || '#1E293B');
-      path.setAttribute('stroke-width', String(stroke.width || 2.5));
-      path.setAttribute('stroke-linecap', 'round');
-      path.setAttribute('stroke-linejoin', 'round');
-      if (stroke.tool === 'highlighter') {
-        path.setAttribute('stroke-opacity', '0.35');
-      }
-      svg.appendChild(path);
+      const path = createStrokePathEl(stroke);
+      if (path) svg.appendChild(path);
     }
 
     thumb.appendChild(svg);
+    if (onClick) {
+      thumb.addEventListener('click', onClick);
+    }
     return thumb;
+  }
+
+  // 手書き拡大・編集モーダル状態
+  const hwEditor = {
+    pageData: null,
+    ann: null,
+    strokes: [],
+    undoStack: [],
+    redoStack: [],
+    tool: 'pen',
+    color: '#1E293B',
+    width: 3,
+    isDown: false,
+    activeStroke: null,
+    activePathEl: null
+  };
+
+  function renderHwModalCanvas() {
+    const svg = document.getElementById('hw-modal-svg');
+    if (!svg) return;
+    svg.textContent = '';
+    for (const st of hwEditor.strokes) {
+      const p = createStrokePathEl(st);
+      if (p) svg.appendChild(p);
+    }
+  }
+
+  function updateHwModalControls() {
+    document.querySelectorAll('.hw-tool-btn').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tool === hwEditor.tool);
+    });
+    document.querySelectorAll('.mgr-hw-swatch').forEach((b) => {
+      b.classList.toggle('active', b.dataset.color.toLowerCase() === hwEditor.color.toLowerCase());
+    });
+    document.getElementById('hw-color-picker').value = hwEditor.color;
+    document.getElementById('hw-undo-btn').disabled = hwEditor.undoStack.length === 0;
+    document.getElementById('hw-redo-btn').disabled = hwEditor.redoStack.length === 0;
+  }
+
+  function openHandwritingEditor(pageData, ann) {
+    hwEditor.pageData = pageData;
+    hwEditor.ann = ann;
+    hwEditor.strokes = deepClone(
+      (ann.note && ann.note.handwriting && Array.isArray(ann.note.handwriting.strokes)
+        ? ann.note.handwriting.strokes
+        : [])
+    );
+    hwEditor.undoStack = [];
+    hwEditor.redoStack = [];
+    hwEditor.tool = 'pen';
+    hwEditor.isDown = false;
+    hwEditor.activeStroke = null;
+    hwEditor.activePathEl = null;
+
+    const wrap = document.getElementById('hw-modal-canvas-wrap');
+    const paper = getPaperColor(ann.note && ann.note.paperColorId);
+    const pattern = (ann.note && ann.note.pattern) || 'grid';
+    applyPaperPattern(wrap, paper, pattern);
+
+    const title = getAnnotationExcerpt(ann).slice(0, 28) || '手書きメモ';
+    document.getElementById('hw-modal-title').textContent = '手書きメモ：' + title;
+    document.getElementById('hw-clear-confirm').classList.add('hidden');
+    document.getElementById('hw-modal-backdrop').classList.remove('hidden');
+
+    renderHwModalCanvas();
+    updateHwModalControls();
+  }
+
+  function closeHandwritingEditor() {
+    hwEditor.isDown = false;
+    hwEditor.activeStroke = null;
+    hwEditor.activePathEl = null;
+    document.getElementById('hw-modal-backdrop').classList.add('hidden');
+  }
+
+  function hwClientToSvgPoint(clientX, clientY) {
+    const svg = document.getElementById('hw-modal-svg');
+    const rect = svg.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    return {
+      x: Math.max(0, Math.min(500, ((clientX - rect.left) / rect.width) * 500)),
+      y: Math.max(0, Math.min(500, ((clientY - rect.top) / rect.height) * 500))
+    };
+  }
+
+  function hwEraseAt(x, y) {
+    const radius = 16;
+    const hitIdx = hwEditor.strokes.findIndex((st) => {
+      const pts = st && st.points;
+      if (!Array.isArray(pts)) return false;
+      if (typeof pts[0] === 'number') {
+        for (let i = 0; i + 1 < pts.length; i += 2) {
+          if (Math.hypot(pts[i] - x, pts[i + 1] - y) <= radius) return true;
+        }
+        return false;
+      }
+      return pts.some((p) => Math.hypot((p.x || 0) - x, (p.y || 0) - y) <= radius);
+    });
+    if (hitIdx >= 0) {
+      hwEditor.undoStack.push(deepClone(hwEditor.strokes));
+      hwEditor.redoStack = [];
+      hwEditor.strokes.splice(hitIdx, 1);
+      renderHwModalCanvas();
+      updateHwModalControls();
+    }
   }
 
   function parseNoteLinkTarget(rawTarget) {
@@ -994,7 +1132,7 @@
       body.appendChild(textCol);
 
       if (noteHasHandwriting(ann.note)) {
-        body.appendChild(createHandwritingThumbnail(ann.note));
+        body.appendChild(createHandwritingThumbnail(ann.note, () => openHandwritingEditor(pageData, ann)));
       }
       card.appendChild(body);
 
@@ -1333,7 +1471,7 @@
     body.appendChild(textCol);
 
     if (noteHasHandwriting(ann.note)) {
-      body.appendChild(createHandwritingThumbnail(ann.note));
+      body.appendChild(createHandwritingThumbnail(ann.note, () => openHandwritingEditor(pageData, ann)));
     }
 
     card.appendChild(body);
@@ -1359,6 +1497,13 @@
       });
       actions.appendChild(editBtn);
     }
+
+    const hwEditBtn = document.createElement('button');
+    hwEditBtn.type = 'button';
+    hwEditBtn.className = 'mgr-btn sm';
+    hwEditBtn.textContent = noteHasHandwriting(ann.note) ? '手書きを編集' : '手書きを追加';
+    hwEditBtn.addEventListener('click', () => openHandwritingEditor(pageData, ann));
+    actions.appendChild(hwEditBtn);
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
@@ -1741,6 +1886,153 @@
       state.allPagesCache = null;
       await refreshLibrary();
       showToast('記事一覧を最新の状態に更新しました');
+    });
+
+    // 手書き拡大・編集モーダルイベント
+    const hwSvg = document.getElementById('hw-modal-svg');
+    const hwBackdrop = document.getElementById('hw-modal-backdrop');
+    const hwClearConfirm = document.getElementById('hw-clear-confirm');
+
+    hwSvg.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      hwSvg.setPointerCapture(e.pointerId);
+      const pt = hwClientToSvgPoint(e.clientX, e.clientY);
+      if (!pt) return;
+      hwEditor.isDown = true;
+      if (hwEditor.tool === 'eraser') {
+        hwEraseAt(pt.x, pt.y);
+        return;
+      }
+      hwEditor.undoStack.push(deepClone(hwEditor.strokes));
+      hwEditor.redoStack = [];
+      const stroke = {
+        id: genId('st'),
+        tool: hwEditor.tool === 'marker' ? 'marker' : 'pen',
+        color: hwEditor.tool === 'marker' ? '#FFEB3B' : hwEditor.color,
+        width: hwEditor.tool === 'marker' ? 16 : hwEditor.width,
+        opacity: hwEditor.tool === 'marker' ? 0.42 : 1.0,
+        points: [Math.round(pt.x * 10) / 10, Math.round(pt.y * 10) / 10]
+      };
+      hwEditor.activeStroke = stroke;
+      hwEditor.strokes.push(stroke);
+      hwEditor.activePathEl = createStrokePathEl(stroke);
+      if (hwEditor.activePathEl) hwSvg.appendChild(hwEditor.activePathEl);
+      updateHwModalControls();
+    });
+
+    hwSvg.addEventListener('pointermove', (e) => {
+      if (!hwEditor.isDown) return;
+      const pt = hwClientToSvgPoint(e.clientX, e.clientY);
+      if (!pt) return;
+      if (hwEditor.tool === 'eraser') {
+        hwEraseAt(pt.x, pt.y);
+        return;
+      }
+      if (!hwEditor.activeStroke || !hwEditor.activePathEl) return;
+      hwEditor.activeStroke.points.push(Math.round(pt.x * 10) / 10, Math.round(pt.y * 10) / 10);
+      hwEditor.activePathEl.setAttribute('d', strokePointsToPathD(hwEditor.activeStroke.points));
+    });
+
+    const endHwStroke = (e) => {
+      if (!hwEditor.isDown) return;
+      hwEditor.isDown = false;
+      hwEditor.activeStroke = null;
+      hwEditor.activePathEl = null;
+      if (e && hwSvg.hasPointerCapture && hwSvg.hasPointerCapture(e.pointerId)) {
+        hwSvg.releasePointerCapture(e.pointerId);
+      }
+    };
+    hwSvg.addEventListener('pointerup', endHwStroke);
+    hwSvg.addEventListener('pointercancel', endHwStroke);
+
+    document.querySelectorAll('.hw-tool-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        hwEditor.tool = btn.dataset.tool;
+        updateHwModalControls();
+      });
+    });
+
+    document.querySelectorAll('.mgr-hw-swatch').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        hwEditor.color = btn.dataset.color;
+        if (hwEditor.tool === 'eraser' || hwEditor.tool === 'marker') hwEditor.tool = 'pen';
+        updateHwModalControls();
+      });
+    });
+
+    document.getElementById('hw-color-picker').addEventListener('input', (e) => {
+      hwEditor.color = e.target.value;
+      if (hwEditor.tool === 'eraser' || hwEditor.tool === 'marker') hwEditor.tool = 'pen';
+      updateHwModalControls();
+    });
+
+    const widthSlider = document.getElementById('hw-width-slider');
+    const widthValue = document.getElementById('hw-width-value');
+    widthSlider.addEventListener('input', () => {
+      hwEditor.width = Number(widthSlider.value);
+      widthValue.textContent = widthSlider.value;
+    });
+
+    document.getElementById('hw-undo-btn').addEventListener('click', () => {
+      if (hwEditor.undoStack.length === 0) return;
+      hwEditor.redoStack.push(deepClone(hwEditor.strokes));
+      hwEditor.strokes = hwEditor.undoStack.pop();
+      renderHwModalCanvas();
+      updateHwModalControls();
+    });
+
+    document.getElementById('hw-redo-btn').addEventListener('click', () => {
+      if (hwEditor.redoStack.length === 0) return;
+      hwEditor.undoStack.push(deepClone(hwEditor.strokes));
+      hwEditor.strokes = hwEditor.redoStack.pop();
+      renderHwModalCanvas();
+      updateHwModalControls();
+    });
+
+    document.getElementById('hw-clear-btn').addEventListener('click', () => {
+      hwClearConfirm.classList.toggle('hidden');
+    });
+    document.getElementById('hw-clear-no').addEventListener('click', () => {
+      hwClearConfirm.classList.add('hidden');
+    });
+    document.getElementById('hw-clear-yes').addEventListener('click', () => {
+      if (hwEditor.strokes.length > 0) {
+        hwEditor.undoStack.push(deepClone(hwEditor.strokes));
+        hwEditor.redoStack = [];
+      }
+      hwEditor.strokes = [];
+      hwClearConfirm.classList.add('hidden');
+      renderHwModalCanvas();
+      updateHwModalControls();
+    });
+
+    document.getElementById('hw-modal-close').addEventListener('click', closeHandwritingEditor);
+    document.getElementById('hw-cancel-btn').addEventListener('click', closeHandwritingEditor);
+    hwBackdrop.addEventListener('click', (e) => {
+      if (e.target === hwBackdrop) closeHandwritingEditor();
+    });
+
+    document.getElementById('hw-save-btn').addEventListener('click', async () => {
+      const { pageData, ann } = hwEditor;
+      if (!pageData || !ann) return;
+      if (!ann.note) {
+        ann.note = {
+          activeTab: 'handwriting',
+          paperColorId: (state.meta.settings && state.meta.settings.defaultPaperColorId) || 'paper-cream',
+          pattern: (state.meta.settings && state.meta.settings.defaultPattern) || 'grid',
+          text: { body: '' },
+          handwriting: { strokes: [] }
+        };
+      }
+      if (!ann.note.handwriting) ann.note.handwriting = { strokes: [] };
+      ann.note.handwriting.strokes = hwEditor.strokes;
+      ann.updatedAt = new Date().toISOString();
+      const res = await api.savePage(pageData);
+      state.meta = res.meta;
+      state.allPagesCache = null;
+      closeHandwritingEditor();
+      await refreshLibrary();
+      showToast('手書きメモを保存しました');
     });
   }
 
