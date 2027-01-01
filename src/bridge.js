@@ -124,4 +124,21 @@ export function startBridgeListener(buildInfo) {
       reply(false, null, err && err.message ? err.message : String(err));
     }
   });
+
+  // 管理ページ側が先に読み込まれていた場合でも即時接続できるよう READY 通知を送る
+  if (isManagerPage() && isAllowedBridgeOrigin(location.origin)) {
+    window.postMessage(
+      {
+        channel: BRIDGE_CHANNEL,
+        direction: 'event',
+        type: 'READY',
+        payload: {
+          version: buildInfo.version,
+          buildTime: buildInfo.buildTime,
+          storageMode: getStorageMode()
+        }
+      },
+      location.origin
+    );
+  }
 }

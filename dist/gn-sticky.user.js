@@ -2,7 +2,7 @@
 // @name         GoodNotes風 Webマーカー＆正方形付箋
 // @namespace    gn-web-sticky
 // @version      0.2.2
-// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2027-01-01 16:19 JST)
+// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2027-01-01 16:34 JST)
 // @match        https://itigopafhe.github.io/*
 // @match        https://*/*
 // @match        http://*/*
@@ -20,7 +20,7 @@
   'use strict';
 
   const __GN_VERSION__ = "0.2.2";
-  const __GN_BUILD_TIME__ = "2027-01-01 16:19 JST";
+  const __GN_BUILD_TIME__ = "2027-01-01 16:34 JST";
 
   // --- src/constants.js ---
   // =========================================================
@@ -938,6 +938,23 @@
         reply(false, null, err && err.message ? err.message : String(err));
       }
     });
+  
+    // 管理ページ側が先に読み込まれていた場合でも即時接続できるよう READY 通知を送る
+    if (isManagerPage() && isAllowedBridgeOrigin(location.origin)) {
+      window.postMessage(
+        {
+          channel: BRIDGE_CHANNEL,
+          direction: 'event',
+          type: 'READY',
+          payload: {
+            version: buildInfo.version,
+            buildTime: buildInfo.buildTime,
+            storageMode: getStorageMode()
+          }
+        },
+        location.origin
+      );
+    }
   }
 
   // --- src/styles.js ---

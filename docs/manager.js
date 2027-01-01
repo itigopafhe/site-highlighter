@@ -388,14 +388,23 @@
 
   const api = {
     async ping() {
-      try {
-        const info = await sendBridgeRequest('PING', {}, PING_TIMEOUT_MS);
-        state.connected = true;
-        state.bridgeInfo = info;
-      } catch {
-        state.connected = false;
-        state.bridgeInfo = null;
+      const waits = [0, 250, 500, 900];
+      for (const delay of waits) {
+        if (delay > 0) {
+          await new Promise((r) => setTimeout(r, delay));
+        }
+        try {
+          const info = await sendBridgeRequest('PING', {}, PING_TIMEOUT_MS);
+          state.connected = true;
+          state.bridgeInfo = info;
+          return true;
+        } catch {
+          // Userscript は @run-at document-idle のため起動待ちして再試行
+        }
       }
+      state.connected = false;
+      state.bridgeInfo = null;
+      return false;
     },
     async getMeta() {
       if (state.connected) return await sendBridgeRequest('GET_META');
@@ -2596,10 +2605,7 @@
     }
   }
 
-  async function init() {
-    wireEvents();
-    await api.ping();
-
+  function updateConnectionUI() {
     const badge = document.getElementById('conn-badge');
     const banner = document.getElementById('offline-banner');
     if (state.connected) {
@@ -2613,6 +2619,35 @@
       badge.textContent = '拡張機能未接続（お試しデータ表示）';
       banner.classList.remove('hidden');
     }
+  }
+
+  // Userscript が後から起動した場合の READY 通知を受けて自動再接続
+  window.addEventListener('message', async (event) => {
+    if (event.source !== window || event.origin !== location.origin) return;
+    const msg = event.data;
+    if (
+      !msg ||
+      typeof msg !== 'object' ||
+      msg.channel !== BRIDGE_CHANNEL ||
+      msg.direction !== 'event' ||
+      msg.type !== 'READY'
+    ) {
+      return;
+    }
+    if (state.connected) return;
+    state.connected = true;
+    state.bridgeInfo = msg.payload || null;
+    updateConnectionUI();
+    state.allPagesCache = null;
+    state.meta = await api.getMeta();
+    await refreshLibrary();
+    renderSettings();
+  });
+
+  async function init() {
+    wireEvents();
+    await api.ping();
+    updateConnectionUI();
 
     state.meta = await api.getMeta();
     await refreshLibrary();
