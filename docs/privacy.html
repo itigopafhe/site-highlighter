@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>プライバシーポリシー | Site Highlighter</title>
+  <meta name="description" content="Site Highlighter のデータ保存先・プライバシー保護・バックアップと削除方法について説明します。" />
+  <link rel="canonical" href="https://itigopafhe.github.io/site-highlighter/privacy.html" />
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="Site Highlighter" />
+  <meta property="og:title" content="プライバシーポリシー | Site Highlighter" />
+  <meta property="og:description" content="マーカー・付箋・手書きメモはすべて端末内だけに保存され、外部サーバーへは送信されません。" />
+  <meta property="og:url" content="https://itigopafhe.github.io/site-highlighter/privacy.html" />
+  <meta property="og:image" content="https://itigopafhe.github.io/site-highlighter/og-image.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #F7F7F5;
+      --card: #FFFFFF;
+      --border: #E5E7EB;
+      --text: #111827;
+      --muted: #4B5563;
+      --accent: #2563EB;
+      --accent-soft: #EFF6FF;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Segoe UI", sans-serif;
+      line-height: 1.75;
+      -webkit-text-size-adjust: 100%;
+    }
+    .header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .header-inner {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 800;
+      font-size: 15px;
+    }
+    .nav {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .nav a {
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+    .nav a:hover, .nav a.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 20px 16px 64px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px;
+    }
+    h1 {
+      margin: 0 0 6px;
+      font-size: 22px;
+      line-height: 1.35;
+    }
+    h2 {
+      margin: 22px 0 8px;
+      font-size: 16.5px;
+      line-height: 1.4;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+    }
+    h2:first-of-type {
+      margin-top: 8px;
+    }
+    p, li {
+      font-size: 14.5px;
+      color: #374151;
+    }
+    p { margin: 0 0 10px; }
+    ul {
+      margin: 0 0 12px;
+      padding-left: 20px;
+    }
+    li { margin-bottom: 5px; }
+    a { color: var(--accent); }
+    .updated {
+      font-size: 12.5px;
+      color: #6B7280;
+      margin: 0;
+    }
+    footer {
+      text-align: center;
+      font-size: 12.5px;
+      color: #6B7280;
+    }
+    footer a { color: #6B7280; }
+  </style>
+</head>
+<body>
+  <header class="header">
+    <div class="header-inner">
+      <a href="./index.html" class="brand">Site Highlighter</a>
+      <nav class="nav" aria-label="ページナビゲーション">
+        <a href="./index.html">トップ・使い方</a>
+        <a href="./manager.html">メモの一覧・整理</a>
+        <a href="./updates.html">更新情報・ご要望</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="card">
+      <h1>プライバシーポリシー</h1>
+      <p class="updated">最終更新日：2027年1月1日</p>
+    </section>
+
+    <section class="card">
+      <h2>1. データの保存先について</h2>
+      <p>
+        Site Highlighter で作成したマーカー・テキスト付箋・手書きメモ・パレット設定などのデータは、すべてお使いの端末（ブラウザおよび拡張機能の保存領域）の中だけに保存されます。
+      </p>
+      <p>
+        開発者のサーバーや外部サービスへメモの内容・閲覧履歴・個人情報を自動送信することは一切ありません。
+      </p>
+
+      <h2>2. アクセス解析・広告トラッキングについて</h2>
+      <p>
+        本サイトおよびスクリプトでは、Google アナリティクス等のアクセス解析ツールや広告用トラッキングは使用していません。
+      </p>
+
+      <h2>3. データのバックアップと削除について</h2>
+      <ul>
+        <li><a href="./manager.html">メモの一覧・整理ページ</a>の「設定・保全」タブから、いつでも全データをファイルとして書き出し（バックアップ）または復元できます。</li>
+        <li>不要になったマーカーや付箋は、記事上または一覧ページからいつでも削除できます。</li>
+        <li>ブラウザのデータ消去や拡張機能のアンインストールを行うと、端末内の保存データも削除されます。</li>
+      </ul>
+
+      <h2>4. 外部サービスとの通信が発生する場面</h2>
+      <ul>
+        <li><strong>スクリプトの更新確認</strong>：ご利用中の拡張機能（Tampermonkey・Stay for Safari・Userscripts 等）が最新版を確認する際、公開元の GitHub Pages からスクリプト本体のみを取得します。この際、保存済みのメモデータは送信されません。</li>
+        <li><strong>ご要望・不具合報告</strong>：<a href="./updates.html#feedback">ご要望・不具合報告フォーム</a>から送信ボタンを押した場合のみ、ご自身で入力した内容が送信先画面（GitHub Issue 等）へ渡されます。個人情報や秘密情報は入力しないでください。</li>
+      </ul>
+
+      <h2>5. お問い合わせ</h2>
+      <p>
+        本ポリシーや本ツールに関するご質問は、<a href="./updates.html#feedback">更新情報・ご要望ページ</a>のフォームよりご連絡ください。
+      </p>
+    </section>
+
+    <footer>
+      <p>
+        <a href="./index.html">トップ・使い方</a> ・
+        <a href="./manager.html">メモの一覧・整理</a> ・
+        <a href="./updates.html">更新情報・ご要望</a> ・
+        <a href="./privacy.html">プライバシーポリシー</a>
+      </p>
+    </footer>
+  </main>
+</body>
+</html>
