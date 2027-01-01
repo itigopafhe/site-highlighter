@@ -34,6 +34,11 @@ function bootstrap() {
     return;
   }
 
+  // デモページの同梱スクリプトと拡張機能の両方が動いた際の二重表示を防止
+  if (document.getElementById('gn-sticky-host')) {
+    return;
+  }
+
   const state = createAppState();
 
   // Shadow DOM ホスト構築

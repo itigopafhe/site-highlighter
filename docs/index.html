@@ -583,35 +583,34 @@
 
       <div id="setup-panel-pc" class="setup-panel active" role="tabpanel">
         <ol class="steps">
-          <li>お使いのブラウザに拡張機能 <strong>「Tampermonkey」</strong> を追加します（Chrome ウェブストア / Edge アドオン / Firefox アドオン）。<br /><span style="font-size:13px;color:var(--muted);">※Mac の Safari をお使いの場合は、App Store から「Stay for Safari」「Tampermonkey」「Userscripts」のいずれかを入れます。</span></li>
-          <li><strong>Chrome / Edge の場合のみ</strong>：アドレスバーに <code>chrome://extensions/</code>（Edge は <code>edge://extensions/</code>）と入力して開き、Tampermonkey の「詳細」から <strong>「ユーザー スクリプトを許可する」</strong> をオンにします（Firefox はこの設定不要です）。</li>
+          <li>拡張機能 <strong>「Tampermonkey」</strong> を追加します（Chrome / Edge のみ、拡張機能の「詳細」で <strong>「ユーザー スクリプトを許可する」</strong> をオン）。</li>
           <li>
-            下のボタンからスクリプトを開き、表示された画面で <strong>「インストール」</strong> を押します（以降は自動で最新版に更新されます）。
+            下のボタンを開き、表示された画面で <strong>「インストール」</strong> を押します（以降は自動更新）。
             <div class="tools-row" style="margin-top:8px;">
               <a href="./gn-sticky.user.js" class="btn btn-primary">スクリプトを開く（インストール）</a>
             </div>
           </li>
-          <li>Web記事を開き、右端の「ノート」ボタンまたは文章のマウス選択から使い始めます。</li>
+          <li>Web記事を開き、右端の <strong>「ノート」</strong> ボタンや文章のマウス選択から使い始めます。</li>
         </ol>
+        <p class="hero-note" style="margin:10px 0 0;">※Mac の Safari は App Store から「Userscripts」や「Stay for Safari」を入れて同じボタンから使えます。</p>
       </div>
 
       <div id="setup-panel-ios" class="setup-panel" role="tabpanel">
         <ol class="steps">
-          <li>App Store で Safari 拡張機能 <strong>「Userscripts」</strong> をインストールします。<br /><span style="font-size:13px;color:var(--muted);">※自動更新を使いたい場合は <strong>「Stay for Safari」</strong>（基本無料）または <strong>「Tampermonkey」</strong>（Safari版）でも同じボタンから入れられます。</span></li>
-          <li><strong>設定 → Safari → 拡張機能 → Userscripts</strong> をオンにし、下の「Webサイト」で使うサイト（または「すべてのWebサイト」）を許可します。</li>
+          <li>App Store で <strong>「Userscripts」</strong> を入れ、<strong>設定 → Safari → 拡張機能 → Userscripts</strong> をオンにして使うサイトを許可します。</li>
           <li>
-            下のボタンからスクリプトを開きます。
+            下のボタンを開き、Safari 左の拡張機能マーク → <strong>「Userscripts」</strong> → 緑色の <strong>「Tap to install」</strong> を押します。
             <div class="tools-row" style="margin-top:8px;">
               <a href="./gn-sticky.user.js" class="btn btn-primary">スクリプトを開く（インストール）</a>
             </div>
           </li>
-          <li>Safari のアドレスバー左にある拡張機能マーク → <strong>「Userscripts」</strong> を開き、緑色の <strong>「Tap to install」</strong> をタップします。<br /><span style="font-size:13px;color:var(--muted);">※「Stay for Safari」や「Tampermonkey」の場合は、手順3のボタンを押すとそのままインストール画面が開きます。</span></li>
-          <li>Web記事を開き、右端に表示される「ノート」ボタンから使い始めます。</li>
+          <li>Web記事を開き、右端の <strong>「ノート」</strong> ボタンから使い始めます。</li>
         </ol>
+        <p class="hero-note" style="margin:10px 0 0;">※自動更新を使いたい場合は「Stay for Safari」や「Tampermonkey」でも同じボタンから使えます。</p>
       </div>
 
       <div class="privacy-note" style="margin-top:14px;">
-        <strong>保存先について：</strong>マーカー・付箋・手書きメモはすべてお使いの端末内だけに保存され、外部サーバーへ送信されません。端末の変更やブラウザのデータ消去に備えて、<a href="./manager.html" style="color:#14532D;font-weight:700;">メモの一覧・整理ページ</a>からバックアップできます。
+        <strong>保存先について：</strong>メモは端末内だけに保存され、外部へ送信されません。機種変更などに備えて、<a href="./manager.html" style="color:#14532D;font-weight:700;">メモの一覧・整理ページ</a>からバックアップできます。
       </div>
     </section>
 
@@ -732,6 +731,6 @@
       window.addEventListener('focus', updateStatus);
     })();
   </script>
-  <script src="./gn-sticky.bundle.js?v=20270101163439"></script>
+  <script src="./gn-sticky.bundle.js?v=20270101164448"></script>
 </body>
 </html>
