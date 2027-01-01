@@ -284,6 +284,68 @@
       height: 760px;
       border: 0;
     }
+    section[id] {
+      scroll-margin-top: 72px;
+    }
+    .jump-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .jump-link {
+      display: inline-flex;
+      align-items: center;
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: #FAFAF9;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 700;
+    }
+    .jump-link:hover {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .past-releases {
+      margin-top: 14px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #FAFAF9;
+      padding: 10px 14px;
+    }
+    .past-releases > summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 14px;
+      color: var(--text);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .past-releases > summary::-webkit-details-marker {
+      display: none;
+    }
+    .past-releases > summary::after {
+      content: "＋";
+      color: var(--muted);
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .past-releases[open] > summary::after {
+      content: "−";
+    }
+    .past-releases .release-list {
+      margin-top: 12px;
+    }
+    .past-releases .release-item {
+      background: #FFFFFF;
+    }
     footer a {
       color: var(--muted);
     }
@@ -305,6 +367,11 @@
     <section class="card">
       <h1>更新情報・ご要望</h1>
       <p class="muted">新機能のお知らせや改善内容、ご意見・不具合報告はこちらから確認・送信できます。</p>
+      <div class="jump-links" aria-label="ページ内ショートカット">
+        <a href="#how-to-update" class="jump-link">更新方法</a>
+        <a href="#releases" class="jump-link">リリースノート</a>
+        <a href="#feedback" class="jump-link">ご要望・不具合報告</a>
+      </div>
     </section>
 
     <section id="how-to-update" class="card" aria-label="最新版への更新方法">
@@ -335,7 +402,7 @@
       </div>
     </section>
 
-    <section class="card" aria-label="最新のお知らせ">
+    <section id="releases" class="card" aria-label="最新のお知らせ">
       <h2>リリースノート</h2>
       <div class="release-list">
         <article class="release-item">
@@ -352,7 +419,11 @@
             <li><strong>一覧ページの自動更新通知を追加</strong>：古いバージョンをお使いの場合、「メモの一覧・整理」ページの上部に最新版への案内バーが表示されるようになりました。</li>
           </ul>
         </article>
+      </div>
 
+      <details class="past-releases">
+        <summary>過去のリリースノートを見る（3件：v0.2.1 〜 v0.1.x）</summary>
+        <div class="release-list">
         <article class="release-item">
           <div class="release-head">
             <span class="badge">v0.2.1</span>
@@ -397,7 +468,8 @@
             <li>iPhone / iPad Safari での Apple Pencil 自動検知と選択範囲の保持</li>
           </ul>
         </article>
-      </div>
+        </div>
+      </details>
     </section>
 
     <section id="feedback" class="card" aria-label="ご意見・不具合報告フォーム">
