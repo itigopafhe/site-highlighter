@@ -1,5 +1,14 @@
-import { DEFAULT_META, JUMP_KEY, META_KEY, SCHEMA_VERSION } from './constants.js';
-import { deepClone, noteHasHandwriting } from './utils.js';
+import {
+  DEFAULT_META,
+  DEFAULT_TEXT_COLOR_PRESETS,
+  DEFAULT_TEXT_QUICK_COLORS,
+  JUMP_KEY,
+  META_KEY,
+  SCHEMA_VERSION,
+  TEXT_FONTS,
+  TEXT_SIZES
+} from './constants.js';
+import { deepClone, isValidHexColor, normalizeHexColor, noteHasHandwriting } from './utils.js';
 
 const LEGACY_HIGHLIGHT_LABELS = {
   'hl-yellow': '重要',
@@ -7,6 +16,29 @@ const LEGACY_HIGHLIGHT_LABELS = {
   'hl-blue': '用語・調べ物',
   'hl-green': '引用・メモ'
 };
+
+function sanitizeTextSettings(settings) {
+  const src = settings && typeof settings === 'object' ? settings : {};
+  const quick = Array.isArray(src.textQuickColors)
+    ? src.textQuickColors.filter(isValidHexColor).map((c) => normalizeHexColor(c))
+    : [];
+  const presets = Array.isArray(src.textColorPresets)
+    ? src.textColorPresets.filter(isValidHexColor).map((c) => normalizeHexColor(c))
+    : [];
+  return {
+    ...DEFAULT_META.settings,
+    ...src,
+    defaultTextSize: TEXT_SIZES.some((s) => s.id === src.defaultTextSize)
+      ? src.defaultTextSize
+      : DEFAULT_META.settings.defaultTextSize,
+    defaultTextFont: TEXT_FONTS.some((f) => f.id === src.defaultTextFont)
+      ? src.defaultTextFont
+      : DEFAULT_META.settings.defaultTextFont,
+    defaultTextColor: normalizeHexColor(src.defaultTextColor, DEFAULT_META.settings.defaultTextColor),
+    textQuickColors: quick.length >= 1 ? quick.slice(0, 6) : [...DEFAULT_TEXT_QUICK_COLORS],
+    textColorPresets: presets.length >= 1 ? presets : [...DEFAULT_TEXT_COLOR_PRESETS]
+  };
+}
 
 // =========================================================
 // ストレージ層（GM API ＋ localStorageフォールバック）
@@ -74,7 +106,7 @@ export async function loadMeta() {
   const merged = {
     ...deepClone(DEFAULT_META),
     ...saved,
-    settings: { ...DEFAULT_META.settings, ...(saved.settings || {}) },
+    settings: sanitizeTextSettings(saved.settings),
     highlightPalette: Array.isArray(saved.highlightPalette)
       ? saved.highlightPalette
       : deepClone(DEFAULT_META.highlightPalette),
@@ -111,7 +143,7 @@ export async function saveMeta(nextMeta) {
     ...base,
     ...(nextMeta && typeof nextMeta === 'object' ? nextMeta : {}),
     schemaVersion: SCHEMA_VERSION,
-    settings: { ...base.settings, ...((nextMeta && nextMeta.settings) || {}) },
+    settings: sanitizeTextSettings(nextMeta && nextMeta.settings),
     highlightPalette:
       nextMeta && Array.isArray(nextMeta.highlightPalette) && nextMeta.highlightPalette.length > 0
         ? nextMeta.highlightPalette
@@ -131,7 +163,6 @@ export async function loadPageData(urlHash, normUrl) {
   const key = 'gn_page_' + urlHash;
   const saved = await storageGet(key, null);
   if (saved && Array.isArray(saved.annotations)) {
-    // 将来の記事全体ノート予約枠（pageNote: null）を旧データ読み込み時も安全に補完
     if (!Object.prototype.hasOwnProperty.call(saved, 'pageNote')) {
       saved.pageNote = null;
     }

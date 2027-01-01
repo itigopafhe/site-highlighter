@@ -151,3 +151,8 @@
   - 起動時 `PING`（700ms タイムアウト）に応答がない場合は「Userscript未接続」バナーを表示し、同一オリジンの `localStorage（__gn_*）` にフォールバックする。
 - **フィルタ仕様の統一**
   - 記事側一覧モーダル・メモリンクピッカー・管理サイトすべてで `すべて／マーカー／付箋／手書き` の4ボタン（**OR 複数選択**、`すべて` または全解除で全件表示）に統一する。
+
+## テキスト装飾仕様（文字サイズ・フォント・文字色）
+- **初期設定（`meta.settings`）**: `defaultTextSize`（`sm` / `md` / `lg`）、`defaultTextFont`（`sans` / `serif` / `round` / `mono`）、`defaultTextColor`（`#RRGGBB`）、`textQuickColors`（クイックバー3色）、`textColorPresets`（プリセット一覧）。
+- **付箋単位（`note.text`）**: `fontSize` / `fontFamily` / `color` を保持し、未選択時の装飾操作で付箋全体に反映。
+- **選択範囲の部分装飾**: テキスト選択中にサイズ・フォント・色を変更すると `{style:c=#RRGGBB,s=sm|md|lg,f=sans|serif|round|mono|テキスト}` 記法で保存され、閲覧時および一覧・整理ページで安全な DOM API（`innerHTML` 不使用）により描画される。

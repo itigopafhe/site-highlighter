@@ -946,3 +946,31 @@ body {
   background: #fff;
   cursor: pointer;
 }
+
+/* テキストの初期設定 */
+.mgr-text-settings-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.mgr-ts-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mgr-ts-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #374151;
+  min-width: 72px;
+}
+.mgr-ts-preview {
+  margin-top: 2px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #FFFDF0;
+  border: 1px solid #E6E0C8;
+  line-height: 1.65;
+}

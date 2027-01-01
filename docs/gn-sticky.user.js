@@ -2,7 +2,7 @@
 // @name         GoodNotes風 Webマーカー＆正方形付箋
 // @namespace    gn-web-sticky
 // @version      0.2.0
-// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2027-01-01 14:57 JST)
+// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2027-01-01 15:19 JST)
 // @match        https://itigopafhe.github.io/*
 // @match        https://*/*
 // @match        http://*/*
@@ -18,7 +18,7 @@
   'use strict';
 
   const __GN_VERSION__ = "0.2.0";
-  const __GN_BUILD_TIME__ = "2027-01-01 14:57 JST";
+  const __GN_BUILD_TIME__ = "2027-01-01 15:19 JST";
 
   // --- src/constants.js ---
   // =========================================================
@@ -44,6 +44,43 @@
     'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION'
   ]);
   
+  const TEXT_SIZES = [
+    { id: 'sm', label: '小', px: 12 },
+    { id: 'md', label: '中', px: 14 },
+    { id: 'lg', label: '大', px: 18 }
+  ];
+  
+  const TEXT_FONTS = [
+    {
+      id: 'sans',
+      label: 'ゴシック',
+      css: '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif'
+    },
+    {
+      id: 'serif',
+      label: '明朝',
+      css: '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'
+    },
+    {
+      id: 'round',
+      label: '丸ゴシック',
+      css: '"Hiragino Maru Gothic ProN", "Yu Gothic", "Rounded Mplus 1c", sans-serif'
+    },
+    {
+      id: 'mono',
+      label: '等幅',
+      css: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+    }
+  ];
+  
+  const DEFAULT_TEXT_QUICK_COLORS = ['#DC2626', '#2563EB', '#1F2937'];
+  
+  const DEFAULT_TEXT_COLOR_PRESETS = [
+    '#1F2937', '#5F6368', '#9AA0A6', '#C6C9CE', '#7B1FA2',
+    '#DC2626', '#F25C54', '#F4978E', '#F29900', '#2563EB',
+    '#0D47A1', '#0B8043', '#7CB342', '#CA8A04', '#795548'
+  ];
+  
   const DEFAULT_META = {
     schemaVersion: SCHEMA_VERSION,
     updatedAt: new Date().toISOString(),
@@ -52,7 +89,12 @@
       defaultPaperColorId: 'paper-cream',
       defaultPaperTemplate: 'grid',
       penAutoHighlight: true,
-      overlapPriority: 'shorterFirst'
+      overlapPriority: 'shorterFirst',
+      defaultTextSize: 'md',
+      defaultTextFont: 'sans',
+      defaultTextColor: '#1F2937',
+      textQuickColors: [...DEFAULT_TEXT_QUICK_COLORS],
+      textColorPresets: [...DEFAULT_TEXT_COLOR_PRESETS]
     },
     highlightPalette: [
       { id: 'hl-yellow', label: '黄', hex: '#FFF176', alpha: 0.48, order: 1 },
@@ -78,7 +120,7 @@
 
   // --- src/utils.js ---
   // =========================================================
-  // ユーティリティ（URL正規化・ハッシュ・ID・色変換・ノート生成）
+  // ユーティリティ（URL正規化・ハッシュ・ID・色変換・ノート生成・文字装飾）
   // =========================================================
   function normalizeUrl(rawUrl) {
     try {
@@ -121,6 +163,103 @@
     return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
   }
   
+  function isValidHexColor(val) {
+    return typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim());
+  }
+  
+  function normalizeHexColor(val, fallback = '#1F2937') {
+    if (typeof val !== 'string') return fallback;
+    const trimmed = val.trim();
+    const withHash = trimmed.startsWith('#') ? trimmed : '#' + trimmed;
+    if (/^#[0-9a-fA-F]{6}$/.test(withHash)) {
+      return withHash.toUpperCase();
+    }
+    return fallback;
+  }
+  
+  function isDarkHexColor(hex) {
+    const clean = normalizeHexColor(hex, '#1F2937').slice(1);
+    const r = parseInt(clean.slice(0, 2), 16);
+    const g = parseInt(clean.slice(2, 4), 16);
+    const b = parseInt(clean.slice(4, 6), 16);
+    return 0.299 * r + 0.587 * g + 0.114 * b < 150;
+  }
+  
+  function getTextSizePx(sizeId) {
+    const found = TEXT_SIZES.find((s) => s.id === sizeId);
+    if (found) return found.px;
+    const num = Number(sizeId);
+    if (Number.isFinite(num) && num >= 11 && num <= 24) return num;
+    return 14;
+  }
+  
+  function getTextFontCss(fontId) {
+    const found = TEXT_FONTS.find((f) => f.id === fontId);
+    return found ? found.css : TEXT_FONTS[0].css;
+  }
+  
+  function parseInlineStyleAttrs(attrStr) {
+    const result = {};
+    const parts = String(attrStr || '').split(',');
+    for (const part of parts) {
+      const eqIdx = part.indexOf('=');
+      if (eqIdx <= 0) continue;
+      const k = part.slice(0, eqIdx).trim();
+      const v = part.slice(eqIdx + 1).trim();
+      if (k === 'c' && isValidHexColor(v)) {
+        result.c = v.toUpperCase();
+      } else if (k === 's' && TEXT_SIZES.some((sz) => sz.id === v)) {
+        result.s = v;
+      } else if (k === 'f' && TEXT_FONTS.some((fn) => fn.id === v)) {
+        result.f = v;
+      }
+    }
+    return result;
+  }
+  
+  function formatInlineStyleToken(attrs, innerText) {
+    const pairs = [];
+    if (attrs.c && isValidHexColor(attrs.c)) pairs.push('c=' + attrs.c.toUpperCase());
+    if (attrs.s && TEXT_SIZES.some((sz) => sz.id === attrs.s)) pairs.push('s=' + attrs.s);
+    if (attrs.f && TEXT_FONTS.some((fn) => fn.id === attrs.f)) pairs.push('f=' + attrs.f);
+    if (pairs.length === 0) return innerText;
+    return '{style:' + pairs.join(',') + '|' + innerText + '}';
+  }
+  
+  function applyInlineStyleToSelection(fullText, start, end, patch) {
+    const safeStart = Math.max(0, Math.min(fullText.length, start));
+    const safeEnd = Math.max(safeStart, Math.min(fullText.length, end));
+    if (safeStart >= safeEnd) {
+      return { text: fullText, start: safeStart, end: safeEnd };
+    }
+    const selected = fullText.slice(safeStart, safeEnd);
+    const existingMatch = selected.match(/^\{style:([a-zA-Z0-9#,=_-]+)\|([^{}]+)\}$/);
+    let nextAttrs = {};
+    let inner = selected;
+    if (existingMatch) {
+      nextAttrs = parseInlineStyleAttrs(existingMatch[1]);
+      inner = existingMatch[2];
+    } else {
+      inner = selected.replace(/\{style:[a-zA-Z0-9#,=_-]+\|([^{}]+)\}/g, '$1');
+    }
+    if (patch.c) nextAttrs.c = normalizeHexColor(patch.c, '#1F2937');
+    if (patch.s) nextAttrs.s = patch.s;
+    if (patch.f) nextAttrs.f = patch.f;
+  
+    const replacement = formatInlineStyleToken(nextAttrs, inner);
+    const nextText = fullText.slice(0, safeStart) + replacement + fullText.slice(safeEnd);
+    return {
+      text: nextText,
+      start: safeStart,
+      end: safeStart + replacement.length
+    };
+  }
+  
+  function stripInlineStyleSyntax(bodyText) {
+    if (!bodyText || typeof bodyText !== 'string') return '';
+    return bodyText.replace(/\{style:[a-zA-Z0-9#,=_-]+\|([^{}]+)\}/g, '$1');
+  }
+  
   function deepClone(obj) {
     return JSON.parse(JSON.stringify(obj));
   }
@@ -132,7 +271,16 @@
       paperColorId: settings.defaultPaperColorId || 'paper-cream',
       template: settings.defaultPaperTemplate || 'grid',
       lastActiveSide: initialSide || 'text',
-      text: { body: '' },
+      text: {
+        body: '',
+        fontSize: TEXT_SIZES.some((s) => s.id === settings.defaultTextSize)
+          ? settings.defaultTextSize
+          : 'md',
+        fontFamily: TEXT_FONTS.some((f) => f.id === settings.defaultTextFont)
+          ? settings.defaultTextFont
+          : 'sans',
+        color: normalizeHexColor(settings.defaultTextColor, '#1F2937')
+      },
       handwriting: { viewBox: [0, 0, 500, 500], strokes: [] }
     };
   }
@@ -269,6 +417,29 @@
     'hl-green': '引用・メモ'
   };
   
+  function sanitizeTextSettings(settings) {
+    const src = settings && typeof settings === 'object' ? settings : {};
+    const quick = Array.isArray(src.textQuickColors)
+      ? src.textQuickColors.filter(isValidHexColor).map((c) => normalizeHexColor(c))
+      : [];
+    const presets = Array.isArray(src.textColorPresets)
+      ? src.textColorPresets.filter(isValidHexColor).map((c) => normalizeHexColor(c))
+      : [];
+    return {
+      ...DEFAULT_META.settings,
+      ...src,
+      defaultTextSize: TEXT_SIZES.some((s) => s.id === src.defaultTextSize)
+        ? src.defaultTextSize
+        : DEFAULT_META.settings.defaultTextSize,
+      defaultTextFont: TEXT_FONTS.some((f) => f.id === src.defaultTextFont)
+        ? src.defaultTextFont
+        : DEFAULT_META.settings.defaultTextFont,
+      defaultTextColor: normalizeHexColor(src.defaultTextColor, DEFAULT_META.settings.defaultTextColor),
+      textQuickColors: quick.length >= 1 ? quick.slice(0, 6) : [...DEFAULT_TEXT_QUICK_COLORS],
+      textColorPresets: presets.length >= 1 ? presets : [...DEFAULT_TEXT_COLOR_PRESETS]
+    };
+  }
+  
   // =========================================================
   // ストレージ層（GM API ＋ localStorageフォールバック）
   // =========================================================
@@ -335,7 +506,7 @@
     const merged = {
       ...deepClone(DEFAULT_META),
       ...saved,
-      settings: { ...DEFAULT_META.settings, ...(saved.settings || {}) },
+      settings: sanitizeTextSettings(saved.settings),
       highlightPalette: Array.isArray(saved.highlightPalette)
         ? saved.highlightPalette
         : deepClone(DEFAULT_META.highlightPalette),
@@ -372,7 +543,7 @@
       ...base,
       ...(nextMeta && typeof nextMeta === 'object' ? nextMeta : {}),
       schemaVersion: SCHEMA_VERSION,
-      settings: { ...base.settings, ...((nextMeta && nextMeta.settings) || {}) },
+      settings: sanitizeTextSettings(nextMeta && nextMeta.settings),
       highlightPalette:
         nextMeta && Array.isArray(nextMeta.highlightPalette) && nextMeta.highlightPalette.length > 0
           ? nextMeta.highlightPalette
@@ -392,7 +563,6 @@
     const key = 'gn_page_' + urlHash;
     const saved = await storageGet(key, null);
     if (saved && Array.isArray(saved.annotations)) {
-      // 将来の記事全体ノート予約枠（pageNote: null）を旧データ読み込み時も安全に補完
       if (!Object.prototype.hasOwnProperty.call(saved, 'pageNote')) {
         saved.pageNote = null;
       }
@@ -1283,13 +1453,261 @@
     .gn-text-toolbar {
       display: none;
       align-items: center;
-      gap: 6px;
-      padding: 6px 8px;
-      background: rgba(255,255,255,0.85);
+      gap: 5px;
+      padding: 5px 7px;
+      background: rgba(255,255,255,0.92);
       border-bottom: 1px solid rgba(0,0,0,0.10);
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .gn-text-toolbar::-webkit-scrollbar {
+      display: none;
     }
     .gn-text-toolbar.open {
       display: flex;
+    }
+    .gn-tb-size-group {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(0,0,0,0.07);
+      border-radius: 7px;
+      padding: 2px;
+      gap: 1px;
+      flex-shrink: 0;
+    }
+    .gn-tb-size-btn {
+      border: none;
+      background: transparent;
+      color: #4b5563;
+      width: 24px;
+      height: 24px;
+      border-radius: 5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      line-height: 1;
+    }
+    .gn-tb-size-btn.active {
+      background: #fff;
+      color: #111827;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+    }
+    .gn-tb-font-btn {
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #111827;
+      border-radius: 6px;
+      height: 26px;
+      padding: 0 7px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .gn-tb-div {
+      width: 1px;
+      height: 18px;
+      background: rgba(0,0,0,0.12);
+      flex-shrink: 0;
+      margin: 0 1px;
+    }
+    .gn-tb-colors {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .gn-tb-color-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1px solid rgba(0,0,0,0.18);
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .gn-tb-color-btn.active {
+      box-shadow: 0 0 0 2.5px rgba(0,0,0,0.18);
+    }
+    .gn-tb-add-btn {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px dashed #6b7280;
+      background: transparent;
+      color: #4b5563;
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+    .gn-tb-link-btn {
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #1f2937;
+      border-radius: 6px;
+      width: 28px;
+      height: 26px;
+      padding: 0;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-left: auto;
+    }
+    .gn-tb-link-btn.active {
+      border-color: #2563eb;
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+    .gn-link-tabs {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 4px;
+      padding: 3px;
+      border-radius: 8px;
+      background: #e2e8f0;
+    }
+    .gn-color-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      background: #f8fafc;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 12px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .gn-color-nav-btn {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 1px solid #d1d5db;
+      background: #fff;
+      color: #1f2937;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      font-size: 14px;
+      line-height: 1;
+    }
+    .gn-preset-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px 8px;
+      justify-items: center;
+      padding: 8px 4px;
+    }
+    .gn-preset-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1px solid rgba(0,0,0,0.16);
+      padding: 0;
+      cursor: pointer;
+    }
+    .gn-preset-dot.active {
+      outline: 2.5px solid #2563eb;
+      outline-offset: 2px;
+    }
+    .gn-preset-add {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      border: 1.5px dashed #6b7280;
+      background: transparent;
+      color: #4b5563;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0;
+    }
+    .gn-matrix-grid {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      border-radius: 8px;
+      overflow: hidden;
+      border: 1px solid #cbd5e1;
+    }
+    .gn-matrix-cell {
+      aspect-ratio: 1 / 0.85;
+      border: none;
+      padding: 0;
+      cursor: pointer;
+    }
+    .gn-matrix-cell.picked {
+      outline: 2px solid #fff;
+      outline-offset: -2px;
+      position: relative;
+      z-index: 2;
+    }
+    .gn-custom-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .gn-hex-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      border: 1px solid #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+    }
+    .gn-hex-input {
+      width: 58px;
+      border: none;
+      background: transparent;
+      color: #0f172a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12px;
+      font-weight: 600;
+      outline: none;
+    }
+    .gn-wheel-input {
+      width: 28px;
+      height: 28px;
+      border: 1px solid #cbd5e1;
+      border-radius: 50%;
+      padding: 0;
+      background: transparent;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .gn-color-delete-btn {
+      border: none;
+      background: transparent;
+      color: #dc2626;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 8px;
+      align-self: center;
     }
     .gn-text-view {
       flex: 1;
@@ -1445,7 +1863,7 @@
       outline: none;
       resize: none;
       background: transparent;
-      padding: 12px;
+      padding: 12px 12px 52px;
       font-size: 14px;
       line-height: 1.65;
       color: #111;
@@ -1457,6 +1875,7 @@
       position: absolute;
       right: 10px;
       bottom: 10px;
+      z-index: 10;
       border: 1px solid rgba(0,0,0,0.18);
       background: rgba(255,255,255,0.92);
       color: #111;
@@ -1466,6 +1885,11 @@
       font-weight: 700;
       box-shadow: 0 2px 6px rgba(0,0,0,0.14);
       cursor: pointer;
+    }
+    .gn-edit-fab.done {
+      border-color: #2563eb;
+      background: #2563eb;
+      color: #fff;
     }
     /* 手書き面（500x500 SVG・左右余白なしの完全1:1正方形） */
     .gn-svg-wrap {
@@ -2862,7 +3286,62 @@
     { id: 'handwriting', label: '手書き' }
   ];
   
-  // [[note:annId|表示名]] および将来の [[note:urlHash/annId|表示名]] を分解
+  const MATRIX_HUES = [null, 0, 22, 42, 60, 105, 145, 185, 212, 240, 275, 320];
+  const MATRIX_LIGHTS = [18, 30, 42, 52, 62, 74, 85];
+  
+  function hslToHex(h, s, l) {
+    const sn = s / 100;
+    const ln = l / 100;
+    const k = (n) => (n + h / 30) % 12;
+    const a = sn * Math.min(ln, 1 - ln);
+    const f = (n) => ln - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return (
+      '#' +
+      [f(0), f(8), f(4)]
+        .map((x) => Math.round(x * 255).toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase()
+    );
+  }
+  
+  function createLinkIconSvg() {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('width', '14');
+    svg.setAttribute('height', '14');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '1.7');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+  
+    const p1 = document.createElementNS(SVG_NS, 'path');
+    p1.setAttribute('d', 'M6.8 9.2a3.1 3.1 0 0 0 4.4 0l1.8-1.8a3.1 3.1 0 0 0-4.4-4.4L7.6 4');
+    const p2 = document.createElementNS(SVG_NS, 'path');
+    p2.setAttribute('d', 'M9.2 6.8a3.1 3.1 0 0 0-4.4 0L3 8.6A3.1 3.1 0 0 0 7.4 13l1-1');
+    svg.appendChild(p1);
+    svg.appendChild(p2);
+    return svg;
+  }
+  
+  function createChevronSvg(color, dir = 'right') {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 10 10');
+    svg.setAttribute('width', '10');
+    svg.setAttribute('height', '10');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', color);
+    svg.setAttribute('stroke-width', '1.8');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+  
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', dir === 'left' ? 'M6.5 2 L3.5 5 L6.5 8' : 'M3.5 2 L6.5 5 L3.5 8');
+    svg.appendChild(p);
+    return svg;
+  }
+  
+  // [[note:annId|表示名]] および [[note:urlHash/annId|表示名]] を分解
   function parseNoteLinkTarget(rawTarget) {
     const cleaned = String(rawTarget || '').trim();
     const slashIdx = cleaned.indexOf('/');
@@ -2879,9 +3358,9 @@
   }
   
   // =========================================================
-  // 正方形フローティング付箋カード（回転なし即時切替・パターンB）
+  // フローティング付箋カード
   // ヘッダー右側：[ 削除 ] [ ⋯ ] [ × ] ＋ ヘッダー直下インライン削除確認バー
-  // テキスト面：「URL挿入」「メモリンク」インラインパネル（window.prompt廃止）
+  // テキスト面：1行クイック装飾バー（サイズ・フォント・色3枠+追加・リンクアイコン）
   // =========================================================
   function createCardController({
     state,
@@ -2898,7 +3377,8 @@
     let textSaveTimer = null;
     let isDeleteBarOpen = false;
     let savedSelection = { start: 0, end: 0, text: '' };
-    let activePanelMode = null; // null | 'url' | 'note'
+    let activePanelMode = null; // null | 'url' | 'note' | 'color-presets' | 'color-custom'
+    let activeColorSlot = 2;
     let pickerFilterTypes = [];
     let pickerScope = 'current';
     let pickerSelectedAnnId = null;
@@ -2944,7 +3424,7 @@
     segHwBtn.appendChild(segHwDot);
     segBox.appendChild(segHwBtn);
   
-    // ヘッダー右側：[ 削除 ] [ ⋯ ] [ × ] の順（誤タップ防止）
+    // ヘッダー右側：[ 削除 ] [ ⋯ ] [ × ]
     const headerActions = document.createElement('div');
     headerActions.className = 'gn-header-actions';
     cardHeader.appendChild(headerActions);
@@ -2974,40 +3454,55 @@
     deleteBar.className = 'gn-delete-bar';
     card.appendChild(deleteBar);
   
-    // 設定ドロップダウン（「拡大」「固定」トグルを内包）
+    // 設定ドロップダウン
     const cardMenu = document.createElement('div');
     cardMenu.className = 'gn-card-menu';
     card.appendChild(cardMenu);
   
-    // 正方形の紙面エリア
+    // 紙面エリア
     const paperBody = document.createElement('div');
     paperBody.className = 'gn-paper-body';
     card.appendChild(paperBody);
   
-    // --- テキスト面（パターンB） ---
+    // --- テキスト面 ---
     const textPane = document.createElement('div');
     textPane.className = 'gn-pane gn-pane-overlay gn-text-pane';
     paperBody.appendChild(textPane);
   
+    // 1行クイック装飾バー（サイズ3枠・フォント・文字色3枠+追加・モノクロSVGリンクボタン）
     const textToolbar = document.createElement('div');
     textToolbar.className = 'gn-text-toolbar';
     textPane.appendChild(textToolbar);
   
-    const insertUrlBtn = document.createElement('button');
-    insertUrlBtn.className = 'gn-chip-btn';
-    insertUrlBtn.textContent = 'URL挿入';
-    textToolbar.appendChild(insertUrlBtn);
+    const sizeGroup = document.createElement('div');
+    sizeGroup.className = 'gn-tb-size-group';
+    textToolbar.appendChild(sizeGroup);
   
-    const insertNoteBtn = document.createElement('button');
-    insertNoteBtn.className = 'gn-chip-btn';
-    insertNoteBtn.textContent = 'メモリンク';
-    textToolbar.appendChild(insertNoteBtn);
+    const fontToggleBtn = document.createElement('button');
+    fontToggleBtn.type = 'button';
+    fontToggleBtn.className = 'gn-tb-font-btn';
+    fontToggleBtn.title = 'フォントを切り替え';
+    textToolbar.appendChild(fontToggleBtn);
   
-    const doneEditBtn = document.createElement('button');
-    doneEditBtn.className = 'gn-chip-btn active';
-    doneEditBtn.style.marginLeft = 'auto';
-    doneEditBtn.textContent = '完了';
-    textToolbar.appendChild(doneEditBtn);
+    const tbDiv1 = document.createElement('div');
+    tbDiv1.className = 'gn-tb-div';
+    textToolbar.appendChild(tbDiv1);
+  
+    const quickColorGroup = document.createElement('div');
+    quickColorGroup.className = 'gn-tb-colors';
+    textToolbar.appendChild(quickColorGroup);
+  
+    const tbDiv2 = document.createElement('div');
+    tbDiv2.className = 'gn-tb-div';
+    textToolbar.appendChild(tbDiv2);
+  
+    const linkToggleBtn = document.createElement('button');
+    linkToggleBtn.type = 'button';
+    linkToggleBtn.className = 'gn-tb-link-btn';
+    linkToggleBtn.title = 'URL・メモリンクを挿入';
+    linkToggleBtn.setAttribute('aria-label', 'リンクを挿入');
+    linkToggleBtn.appendChild(createLinkIconSvg());
+    textToolbar.appendChild(linkToggleBtn);
   
     const textView = document.createElement('div');
     textView.className = 'gn-text-view';
@@ -3015,15 +3510,17 @@
   
     const textEdit = document.createElement('textarea');
     textEdit.className = 'gn-text-edit';
-    textEdit.placeholder = 'メモを入力（[表示名](https://...) や メモリンクに対応）';
+    textEdit.placeholder = 'メモを入力（文字選択で部分装飾・リンク挿入に対応）';
     textPane.appendChild(textEdit);
   
+    // 右下FAB：閲覧時は「編集」、編集時は「完了」
     const editFab = document.createElement('button');
+    editFab.type = 'button';
     editFab.className = 'gn-edit-fab';
     editFab.textContent = '編集';
     textPane.appendChild(editFab);
   
-    // テキスト面内インラインパネル（URL挿入 / メモリンク）
+    // テキスト面内インラインパネル（リンク挿入 / カラープリセット / カスタムカラー）
     const inlinePanel = document.createElement('div');
     inlinePanel.className = 'gn-inline-panel';
     textPane.appendChild(inlinePanel);
@@ -3055,6 +3552,166 @@
       onListDirty,
       showToast
     });
+  
+    // テキスト設定ヘルパー
+    function getQuickColors() {
+      const arr = state.meta && state.meta.settings && state.meta.settings.textQuickColors;
+      return Array.isArray(arr) && arr.length > 0 ? arr : [...DEFAULT_TEXT_QUICK_COLORS];
+    }
+  
+    function getColorPresets() {
+      const arr = state.meta && state.meta.settings && state.meta.settings.textColorPresets;
+      return Array.isArray(arr) && arr.length > 0 ? arr : [...DEFAULT_TEXT_COLOR_PRESETS];
+    }
+  
+    function getNoteTextStyle(ann) {
+      const settings = (state.meta && state.meta.settings) || {};
+      const t = (ann && ann.note && ann.note.text) || {};
+      return {
+        fontSize: t.fontSize || settings.defaultTextSize || 'md',
+        fontFamily: t.fontFamily || settings.defaultTextFont || 'sans',
+        color: normalizeHexColor(t.color || settings.defaultTextColor, '#1F2937')
+      };
+    }
+  
+    function syncActiveColorSlotToNote(ann) {
+      const quick = getQuickColors();
+      const noteColor = getNoteTextStyle(ann).color.toUpperCase();
+      const foundIdx = quick.findIndex((c) => normalizeHexColor(c) === noteColor);
+      if (foundIdx >= 0) {
+        activeColorSlot = foundIdx;
+      } else if (activeColorSlot >= quick.length) {
+        activeColorSlot = quick.length - 1;
+      }
+    }
+  
+    function applyTextareaBaseStyle(ann) {
+      const style = getNoteTextStyle(ann);
+      textEdit.style.fontSize = getTextSizePx(style.fontSize) + 'px';
+      textEdit.style.fontFamily = getTextFontCss(style.fontFamily);
+      textEdit.style.color = style.color;
+    }
+  
+    async function applyTextStylePatch(patch, useSavedSelection = false) {
+      const ann = getOpenAnnotation(state);
+      if (!ann || !ann.note) return;
+      if (!ann.note.text) ann.note.text = { body: '' };
+  
+      const selStart = useSavedSelection
+        ? savedSelection.start
+        : typeof textEdit.selectionStart === 'number'
+        ? textEdit.selectionStart
+        : 0;
+      const selEnd = useSavedSelection
+        ? savedSelection.end
+        : typeof textEdit.selectionEnd === 'number'
+        ? textEdit.selectionEnd
+        : selStart;
+  
+      if (selEnd > selStart) {
+        // 選択範囲へインライン記法を適用
+        const updated = applyInlineStyleToSelection(textEdit.value, selStart, selEnd, patch);
+        textEdit.value = updated.text;
+        ann.note.text.body = updated.text;
+        ann.note.hasContent = noteHasContent(ann.note);
+        ann.updatedAt = new Date().toISOString();
+        savedSelection = {
+          start: updated.start,
+          end: updated.end,
+          text: updated.text.slice(updated.start, updated.end)
+        };
+        if (!activePanelMode) {
+          textEdit.focus();
+          textEdit.setSelectionRange(updated.start, updated.end);
+        }
+        await onSave();
+        onBadgesDirty();
+        renderTextToolbar(ann);
+        return;
+      }
+  
+      // 未選択時は付箋全体へ適用
+      if (patch.s) ann.note.text.fontSize = patch.s;
+      if (patch.f) ann.note.text.fontFamily = patch.f;
+      if (patch.c) ann.note.text.color = normalizeHexColor(patch.c, '#1F2937');
+      ann.updatedAt = new Date().toISOString();
+      applyTextareaBaseStyle(ann);
+      renderTextToolbar(ann);
+      await onSave();
+    }
+  
+    function renderTextToolbar(ann) {
+      const style = getNoteTextStyle(ann);
+      const quick = getQuickColors();
+      if (activeColorSlot >= quick.length) activeColorSlot = quick.length - 1;
+  
+      // サイズ3枠（小・中・大）
+      sizeGroup.textContent = '';
+      const previewPx = [11, 13.5, 16];
+      TEXT_SIZES.forEach((sz, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gn-tb-size-btn' + (style.fontSize === sz.id ? ' active' : '');
+        btn.style.fontSize = previewPx[idx] + 'px';
+        btn.textContent = 'A';
+        btn.title = '文字サイズ：' + sz.label + '（' + sz.px + 'px）';
+        btn.addEventListener('pointerdown', (e) => e.preventDefault());
+        btn.addEventListener('click', () => applyTextStylePatch({ s: sz.id }));
+        sizeGroup.appendChild(btn);
+      });
+  
+      // フォント切替ボタン
+      const currentFont = TEXT_FONTS.find((f) => f.id === style.fontFamily) || TEXT_FONTS[0];
+      fontToggleBtn.textContent = currentFont.label;
+  
+      // クイックカラー枠 + 追加ボタン
+      quickColorGroup.textContent = '';
+      quick.forEach((hex, idx) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        const isAct = idx === activeColorSlot;
+        btn.className = 'gn-tb-color-btn' + (isAct ? ' active' : '');
+        btn.style.backgroundColor = hex;
+        btn.title = isAct ? 'タップしてプリセット一覧を開く' : '文字色を変更';
+        if (isAct) {
+          btn.appendChild(createChevronSvg(isDarkHexColor(hex) ? '#FFFFFF' : '#111827', 'right'));
+        }
+        btn.addEventListener('pointerdown', (e) => e.preventDefault());
+        btn.addEventListener('click', () => {
+          if (idx === activeColorSlot) {
+            if (activePanelMode === 'color-presets') {
+              closeInlinePanel();
+            } else {
+              openInlinePanel('color-presets');
+            }
+          } else {
+            activeColorSlot = idx;
+            applyTextStylePatch({ c: hex });
+          }
+        });
+        quickColorGroup.appendChild(btn);
+      });
+  
+      const addColorBtn = document.createElement('button');
+      addColorBtn.type = 'button';
+      addColorBtn.className = 'gn-tb-add-btn';
+      addColorBtn.textContent = '+';
+      addColorBtn.title = 'カスタム色を選ぶ';
+      addColorBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+      addColorBtn.addEventListener('click', () => {
+        if (activePanelMode === 'color-custom') {
+          closeInlinePanel();
+        } else {
+          openInlinePanel('color-custom');
+        }
+      });
+      quickColorGroup.appendChild(addColorBtn);
+  
+      linkToggleBtn.classList.toggle(
+        'active',
+        activePanelMode === 'url' || activePanelMode === 'note'
+      );
+    }
   
     // カードドラッグ移動（ヘッダー余白）
     let cardDragActive = false;
@@ -3105,6 +3762,8 @@
       pickerSelectedAnnId = null;
       inlinePanel.classList.remove('open');
       inlinePanel.textContent = '';
+      const ann = getOpenAnnotation(state);
+      if (ann && ann.note) renderTextToolbar(ann);
     }
   
     function captureTextareaSelection() {
@@ -3139,15 +3798,47 @@
       return 'メモ';
     }
   
+    function buildLinkPanelTabs(activeTab) {
+      const tabs = document.createElement('div');
+      tabs.className = 'gn-link-tabs';
+      for (const item of [
+        { id: 'url', label: 'URLリンク' },
+        { id: 'note', label: 'メモリンク' }
+      ]) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'gn-list-filter-btn' + (activeTab === item.id ? ' active' : '');
+        btn.textContent = item.label;
+        btn.addEventListener('click', () => {
+          if (activePanelMode === item.id) return;
+          activePanelMode = item.id;
+          if (item.id === 'url') {
+            renderUrlInsertPanel();
+          } else {
+            pickerFilterTypes = [];
+            pickerScope = 'current';
+            pickerSelectedAnnId = null;
+            pickerSelectedUrlHash = null;
+            otherPageCandidates = null;
+            otherPageLoading = false;
+            renderNoteLinkPickerPanel();
+          }
+        });
+        tabs.appendChild(btn);
+      }
+      return tabs;
+    }
+  
     function renderUrlInsertPanel() {
       inlinePanel.textContent = '';
   
       const head = document.createElement('div');
       head.className = 'gn-panel-head';
       const title = document.createElement('span');
-      title.textContent = 'URLリンクを挿入';
+      title.textContent = 'リンクを挿入';
       head.appendChild(title);
       const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
       closeBtn.className = 'gn-icon-btn';
       closeBtn.textContent = '×';
       closeBtn.addEventListener('click', closeInlinePanel);
@@ -3156,6 +3847,7 @@
   
       const body = document.createElement('div');
       body.className = 'gn-panel-body';
+      body.appendChild(buildLinkPanelTabs('url'));
   
       const urlField = document.createElement('div');
       urlField.className = 'gn-panel-field';
@@ -3196,12 +3888,14 @@
       const actions = document.createElement('div');
       actions.className = 'gn-panel-actions';
       const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
       cancelBtn.className = 'gn-chip-btn';
       cancelBtn.textContent = 'キャンセル';
       cancelBtn.addEventListener('click', closeInlinePanel);
       actions.appendChild(cancelBtn);
   
       const okBtn = document.createElement('button');
+      okBtn.type = 'button';
       okBtn.className = 'gn-chip-btn active';
       okBtn.textContent = '挿入';
       okBtn.addEventListener('click', () => {
@@ -3226,9 +3920,10 @@
       const head = document.createElement('div');
       head.className = 'gn-panel-head';
       const title = document.createElement('span');
-      title.textContent = 'メモリンクを挿入';
+      title.textContent = 'リンクを挿入';
       head.appendChild(title);
       const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
       closeBtn.className = 'gn-icon-btn';
       closeBtn.textContent = '×';
       closeBtn.addEventListener('click', closeInlinePanel);
@@ -3237,6 +3932,7 @@
   
       const body = document.createElement('div');
       body.className = 'gn-panel-body';
+      body.appendChild(buildLinkPanelTabs('note'));
   
       // 対象範囲切替（このページ / 他の記事）
       const scopeSeg = document.createElement('div');
@@ -3276,7 +3972,7 @@
       }
       body.appendChild(scopeSeg);
   
-      // 一覧モーダルと同じ4択フィルタ（OR複数選択対応）
+      // 4択フィルタ（OR複数選択対応）
       const filterSeg = document.createElement('div');
       filterSeg.className = 'gn-list-filter-seg';
       for (const f of LINK_PICKER_FILTERS) {
@@ -3301,7 +3997,6 @@
       }
       body.appendChild(filterSeg);
   
-      // 表示名入力欄（選択中文字列があれば初期値に自動入力）
       const labelInput = document.createElement('input');
       labelInput.type = 'text';
       labelInput.className = 'gn-panel-input';
@@ -3313,7 +4008,6 @@
       });
       body.appendChild(labelInput);
   
-      // 候補リスト（自分自身は除外）
       const listEl = document.createElement('div');
       listEl.className = 'gn-picker-list';
   
@@ -3425,7 +4119,7 @@
           if (ann.note && ann.note.text && ann.note.text.body) {
             const notePreview = document.createElement('div');
             notePreview.className = 'gn-list-item-body';
-            notePreview.textContent = ann.note.text.body;
+            notePreview.textContent = stripInlineStyleSyntax(ann.note.text.body);
             item.appendChild(notePreview);
           }
   
@@ -3448,12 +4142,14 @@
       const actions = document.createElement('div');
       actions.className = 'gn-panel-actions';
       const cancelBtn = document.createElement('button');
+      cancelBtn.type = 'button';
       cancelBtn.className = 'gn-chip-btn';
       cancelBtn.textContent = 'キャンセル';
       cancelBtn.addEventListener('click', closeInlinePanel);
       actions.appendChild(cancelBtn);
   
       const insertBtn = document.createElement('button');
+      insertBtn.type = 'button';
       insertBtn.className = 'gn-chip-btn active';
       insertBtn.textContent = '挿入';
       insertBtn.disabled = !pickerSelectedAnnId;
@@ -3486,6 +4182,217 @@
       inlinePanel.classList.add('open');
     }
   
+    // --- ステップ2：カラープリセット一覧パネル ---
+    function renderColorPresetsPanel() {
+      inlinePanel.textContent = '';
+      const quick = getQuickColors();
+      const presets = getColorPresets();
+      const activeHex = normalizeHexColor(quick[activeColorSlot], '#1F2937');
+  
+      const head = document.createElement('div');
+      head.className = 'gn-color-head';
+      const closeBtn = document.createElement('button');
+      closeBtn.type = 'button';
+      closeBtn.className = 'gn-color-nav-btn';
+      closeBtn.textContent = '×';
+      closeBtn.setAttribute('aria-label', '閉じる');
+      closeBtn.addEventListener('click', closeInlinePanel);
+  
+      const title = document.createElement('span');
+      title.textContent = '文字のカラー';
+      const spacer = document.createElement('div');
+      spacer.style.width = '26px';
+      head.append(closeBtn, title, spacer);
+      inlinePanel.appendChild(head);
+  
+      const body = document.createElement('div');
+      body.className = 'gn-panel-body';
+  
+      const grid = document.createElement('div');
+      grid.className = 'gn-preset-grid';
+  
+      presets.forEach((hex) => {
+        const norm = normalizeHexColor(hex);
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.className = 'gn-preset-dot' + (norm === activeHex ? ' active' : '');
+        dot.style.backgroundColor = norm;
+        dot.title = norm;
+        dot.addEventListener('click', async () => {
+          const nextQuick = [...getQuickColors()];
+          nextQuick[activeColorSlot] = norm;
+          state.meta.settings.textQuickColors = nextQuick;
+          state.meta = await saveMeta(state.meta);
+          await applyTextStylePatch({ c: norm }, true);
+          closeInlinePanel();
+        });
+        grid.appendChild(dot);
+      });
+  
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'gn-preset-add';
+      addBtn.textContent = '+';
+      addBtn.title = 'カスタムカラーを作成';
+      addBtn.addEventListener('click', () => {
+        activePanelMode = 'color-custom';
+        renderColorCustomPanel();
+      });
+      grid.appendChild(addBtn);
+  
+      body.appendChild(grid);
+      inlinePanel.appendChild(body);
+      inlinePanel.classList.add('open');
+    }
+  
+    // --- ステップ3：カスタムカラー（2Dグリッド・HEX・カラーホイール） ---
+    function renderColorCustomPanel() {
+      inlinePanel.textContent = '';
+      const quick = getQuickColors();
+      let workingHex = normalizeHexColor(quick[activeColorSlot], '#1F2937');
+  
+      const head = document.createElement('div');
+      head.className = 'gn-color-head';
+      const backBtn = document.createElement('button');
+      backBtn.type = 'button';
+      backBtn.className = 'gn-color-nav-btn';
+      backBtn.setAttribute('aria-label', 'プリセット一覧に戻る');
+      backBtn.appendChild(createChevronSvg('#1f2937', 'left'));
+      backBtn.addEventListener('click', () => {
+        activePanelMode = 'color-presets';
+        renderColorPresetsPanel();
+      });
+  
+      const title = document.createElement('span');
+      title.textContent = 'カスタムカラー';
+  
+      const doneBtn = document.createElement('button');
+      doneBtn.type = 'button';
+      doneBtn.className = 'gn-chip-btn active';
+      doneBtn.textContent = '完了';
+      doneBtn.addEventListener('click', closeInlinePanel);
+  
+      head.append(backBtn, title, doneBtn);
+      inlinePanel.appendChild(head);
+  
+      const body = document.createElement('div');
+      body.className = 'gn-panel-body';
+  
+      const matrix = document.createElement('div');
+      matrix.className = 'gn-matrix-grid';
+  
+      const controls = document.createElement('div');
+      controls.className = 'gn-custom-row';
+  
+      const addPresetBtn = document.createElement('button');
+      addPresetBtn.type = 'button';
+      addPresetBtn.className = 'gn-chip-btn';
+      addPresetBtn.textContent = '＋ プリセットに追加';
+  
+      const hexPill = document.createElement('div');
+      hexPill.className = 'gn-hex-pill';
+      const hexLbl = document.createElement('span');
+      hexLbl.textContent = 'HEX';
+      const hexInput = document.createElement('input');
+      hexInput.type = 'text';
+      hexInput.className = 'gn-hex-input';
+      hexInput.maxLength = 6;
+      hexInput.value = workingHex.slice(1);
+      hexPill.append(hexLbl, hexInput);
+  
+      const wheel = document.createElement('input');
+      wheel.type = 'color';
+      wheel.className = 'gn-wheel-input';
+      wheel.value = workingHex;
+      wheel.title = 'カラーホイールで選択';
+  
+      async function commitCustomColor(nextHex) {
+        workingHex = normalizeHexColor(nextHex, workingHex);
+        hexInput.value = workingHex.slice(1);
+        wheel.value = workingHex;
+        matrix.querySelectorAll('.gn-matrix-cell').forEach((c) => {
+          c.classList.toggle('picked', c.dataset.hex === workingHex);
+        });
+        const nextQuick = [...getQuickColors()];
+        nextQuick[activeColorSlot] = workingHex;
+        state.meta.settings.textQuickColors = nextQuick;
+        state.meta = await saveMeta(state.meta);
+        await applyTextStylePatch({ c: workingHex }, true);
+      }
+  
+      MATRIX_LIGHTS.forEach((light) => {
+        MATRIX_HUES.forEach((hue) => {
+          const hex =
+            hue === null
+              ? hslToHex(0, 0, Math.round((light - 18) * 1.45))
+              : hslToHex(hue, 82, light);
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'gn-matrix-cell' + (hex === workingHex ? ' picked' : '');
+          cell.dataset.hex = hex;
+          cell.style.backgroundColor = hex;
+          cell.setAttribute('aria-label', hex);
+          cell.addEventListener('click', () => commitCustomColor(hex));
+          matrix.appendChild(cell);
+        });
+      });
+  
+      addPresetBtn.addEventListener('click', async () => {
+        const nextPresets = [...getColorPresets()];
+        if (!nextPresets.includes(workingHex)) {
+          nextPresets.push(workingHex);
+          state.meta.settings.textColorPresets = nextPresets;
+          state.meta = await saveMeta(state.meta);
+          showToast('プリセットに追加しました');
+        } else {
+          showToast('すでにプリセットに登録されています');
+        }
+        activePanelMode = 'color-presets';
+        renderColorPresetsPanel();
+      });
+  
+      hexInput.addEventListener('change', () => {
+        const clean = hexInput.value.trim().replace(/^#/, '');
+        if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+          commitCustomColor('#' + clean);
+        } else {
+          hexInput.value = workingHex.slice(1);
+        }
+      });
+  
+      wheel.addEventListener('input', () => {
+        commitCustomColor(wheel.value);
+      });
+  
+      controls.append(addPresetBtn, hexPill, wheel);
+  
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'gn-color-delete-btn';
+      delBtn.textContent = 'カラーを削除';
+      delBtn.addEventListener('click', async () => {
+        const currentPresets = [...getColorPresets()];
+        const idx = currentPresets.indexOf(workingHex);
+        if (idx >= 0 && currentPresets.length > 1) {
+          currentPresets.splice(idx, 1);
+          state.meta.settings.textColorPresets = currentPresets;
+          showToast('プリセットから削除しました');
+        }
+        const fallbackHex = DEFAULT_TEXT_QUICK_COLORS[activeColorSlot] || '#1F2937';
+        const nextQuick = [...getQuickColors()];
+        nextQuick[activeColorSlot] = fallbackHex;
+        state.meta.settings.textQuickColors = nextQuick;
+        state.meta = await saveMeta(state.meta);
+        await applyTextStylePatch({ c: fallbackHex }, true);
+        activePanelMode = 'color-presets';
+        renderColorPresetsPanel();
+      });
+  
+      body.append(matrix, controls, delBtn);
+      inlinePanel.appendChild(body);
+      inlinePanel.classList.add('open');
+    }
+  
     function openInlinePanel(mode) {
       captureTextareaSelection();
       textEdit.blur();
@@ -3501,7 +4408,13 @@
         otherPageCandidates = null;
         otherPageLoading = false;
         renderNoteLinkPickerPanel();
+      } else if (mode === 'color-presets') {
+        renderColorPresetsPanel();
+      } else if (mode === 'color-custom') {
+        renderColorCustomPanel();
       }
+      const ann = getOpenAnnotation(state);
+      if (ann && ann.note) renderTextToolbar(ann);
     }
   
     function stopTextEditForDeletion() {
@@ -3541,7 +4454,6 @@
       paperBody.style.backgroundColor = paper.bgHex;
       const line = paper.lineHex;
   
-      // マーカー付き付箋は上端5pxカラー帯を連動表示、色なし箇所指定付箋は標準枠線
       if (ann.targetType === 'range' && ann.colorId) {
         const hlCol = getHighlightColor(state, ann.colorId);
         card.classList.remove('no-hl-band');
@@ -3573,24 +4485,14 @@
       }
     }
   
-    // 安全なDOM生成によるパターンB閲覧レンダリング（innerHTML不使用・リンク切れ・横断互換対応）
-    function renderSafeMarkdownText(bodyText) {
-      textView.textContent = '';
-      if (!bodyText || bodyText.trim().length === 0) {
-        const ph = document.createElement('span');
-        ph.className = 'gn-placeholder';
-        ph.textContent = '右下の「編集」ボタンからメモやリンクを入力できます';
-        textView.appendChild(ph);
-        return;
-      }
-  
+    function appendLinksAndPlainText(parentEl, textChunk) {
       const tokenRegex = /(\[\[note:([^|\]]+)\|([^\]]+)\]\]|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
       let lastIndex = 0;
-      let match = tokenRegex.exec(bodyText);
+      let match = tokenRegex.exec(textChunk);
   
       while (match !== null) {
         if (match.index > lastIndex) {
-          textView.appendChild(document.createTextNode(bodyText.slice(lastIndex, match.index)));
+          parentEl.appendChild(document.createTextNode(textChunk.slice(lastIndex, match.index)));
         }
         if (match[2] && match[3]) {
           const parsed = parseNoteLinkTarget(match[2]);
@@ -3621,7 +4523,7 @@
             }
             onJumpToAnnotation(parsed.annId);
           });
-          textView.appendChild(a);
+          parentEl.appendChild(a);
         } else if (match[4] && match[5]) {
           const a = document.createElement('a');
           a.className = 'gn-ext-link';
@@ -3629,14 +4531,56 @@
           a.href = match[5];
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
-          textView.appendChild(a);
+          parentEl.appendChild(a);
         }
         lastIndex = tokenRegex.lastIndex;
-        match = tokenRegex.exec(bodyText);
+        match = tokenRegex.exec(textChunk);
+      }
+  
+      if (lastIndex < textChunk.length) {
+        parentEl.appendChild(document.createTextNode(textChunk.slice(lastIndex)));
+      }
+    }
+  
+    // 安全なDOM生成による閲覧レンダリング（innerHTML不使用・インライン装飾＆リンク対応）
+    function renderSafeMarkdownText(ann) {
+      const bodyText = (ann && ann.note && ann.note.text && ann.note.text.body) || '';
+      const baseStyle = getNoteTextStyle(ann);
+      textView.style.fontSize = getTextSizePx(baseStyle.fontSize) + 'px';
+      textView.style.fontFamily = getTextFontCss(baseStyle.fontFamily);
+      textView.style.color = baseStyle.color;
+      textView.textContent = '';
+  
+      if (!bodyText || bodyText.trim().length === 0) {
+        const ph = document.createElement('span');
+        ph.className = 'gn-placeholder';
+        ph.textContent = '右下の「編集」ボタンからメモやリンクを入力できます';
+        textView.appendChild(ph);
+        return;
+      }
+  
+      const styleRegex = /\{style:([a-zA-Z0-9#,=_-]+)\|([^{}]+)\}/g;
+      let lastIndex = 0;
+      let match = styleRegex.exec(bodyText);
+  
+      while (match !== null) {
+        if (match.index > lastIndex) {
+          appendLinksAndPlainText(textView, bodyText.slice(lastIndex, match.index));
+        }
+        const attrs = parseInlineStyleAttrs(match[1]);
+        const span = document.createElement('span');
+        if (attrs.c) span.style.color = attrs.c;
+        if (attrs.s) span.style.fontSize = getTextSizePx(attrs.s) + 'px';
+        if (attrs.f) span.style.fontFamily = getTextFontCss(attrs.f);
+        appendLinksAndPlainText(span, match[2]);
+        textView.appendChild(span);
+  
+        lastIndex = styleRegex.lastIndex;
+        match = styleRegex.exec(bodyText);
       }
   
       if (lastIndex < bodyText.length) {
-        textView.appendChild(document.createTextNode(bodyText.slice(lastIndex)));
+        appendLinksAndPlainText(textView, bodyText.slice(lastIndex));
       }
     }
   
@@ -3721,7 +4665,6 @@
     function renderCardMenu(ann) {
       cardMenu.textContent = '';
   
-      // マーカーに紐づく付箋（range かつ colorId あり）のみ「本文色」行と区切り線を表示
       if (ann.targetType === 'range' && ann.colorId) {
         const rowHl = document.createElement('div');
         rowHl.className = 'gn-menu-row';
@@ -3751,7 +4694,6 @@
         cardMenu.appendChild(divider);
       }
   
-      // 紙色（4色を1行に綺麗に収めるグリッドレイアウト）
       const rowPaper = document.createElement('div');
       rowPaper.className = 'gn-menu-row gn-menu-row-paper';
       const lblP = document.createElement('span');
@@ -3780,7 +4722,6 @@
       rowPaper.appendChild(paperGrid);
       cardMenu.appendChild(rowPaper);
   
-      // 罫線テンプレート
       const rowTpl = document.createElement('div');
       rowTpl.className = 'gn-menu-row';
       const lblT = document.createElement('span');
@@ -3802,7 +4743,6 @@
       }
       cardMenu.appendChild(rowTpl);
   
-      // 表示オプション（ヘッダーから移動した「拡大」「固定」トグル）
       const viewDivider = document.createElement('div');
       viewDivider.className = 'gn-menu-divider';
       cardMenu.appendChild(viewDivider);
@@ -3846,7 +4786,6 @@
       card.classList.toggle('expanded', state.isCardExpanded);
       applyPaperStyle(ann);
   
-      // 重なり切替チップ
       overlapBox.textContent = '';
       const stickyOverlaps = state.overlapIds.filter((oid) => {
         const oAnn = state.pageData.annotations.find((a) => a.id === oid);
@@ -3869,7 +4808,6 @@
         }
       }
   
-      // タブ状態＆反対側の中身ドット
       const hasText = noteHasText(ann.note);
       const hasHw = noteHasHandwriting(ann.note);
       segTextBtn.classList.toggle('active', state.activeTab === 'text');
@@ -3880,16 +4818,21 @@
       textPane.classList.toggle('active', state.activeTab === 'text');
       hwPane.classList.toggle('active', state.activeTab === 'handwriting');
   
-      // テキスト面（パターンB）
+      // テキスト面
       textToolbar.classList.toggle('open', state.isTextEditing);
       textEdit.classList.toggle('open', state.isTextEditing);
       textView.style.display = state.isTextEditing ? 'none' : 'block';
-      editFab.style.display = state.isTextEditing ? 'none' : 'block';
+      editFab.style.display = 'block';
+      editFab.textContent = state.isTextEditing ? '完了' : '編集';
+      editFab.classList.toggle('done', state.isTextEditing);
+  
       if (state.isTextEditing) {
         textEdit.value = ann.note.text.body || '';
+        applyTextareaBaseStyle(ann);
+        renderTextToolbar(ann);
       } else {
         closeInlinePanel();
-        renderSafeMarkdownText(ann.note.text.body || '');
+        renderSafeMarkdownText(ann);
       }
   
       // 手書き面
@@ -3932,6 +4875,7 @@
       closeInlinePanel();
       setDeleteBarOpen(false);
       cardMenu.classList.remove('open');
+      syncActiveColorSlotToNote(ann);
   
       if (forcedTab) {
         state.activeTab = forcedTab;
@@ -3945,7 +4889,6 @@
         }
       }
   
-      // 初回位置決め
       if (state.cardPos.x === null || state.cardPos.y === null) {
         const isNarrow = window.innerWidth < 768;
         const cardW = isNarrow ? Math.min(340, window.innerWidth - 16) : 340;
@@ -3964,7 +4907,6 @@
       const closingAnn = getOpenAnnotation(state);
       await commitTextEditIfNeeded();
   
-      // 箇所指定付箋（block）が空のまま閉じられた場合は自動破棄し、空バッジを残さない
       if (closingAnn && closingAnn.targetType === 'block' && !noteHasContent(closingAnn.note)) {
         state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== closingAnn.id);
         await onSave();
@@ -3977,7 +4919,6 @@
       hideCardImmediate();
     }
   
-    // タブ切替（回転なし即時切替 ＋ キーボード解除＆保存確定）
     segTextBtn.addEventListener('click', async () => {
       if (state.activeTab === 'text') return;
       const ann = getOpenAnnotation(state);
@@ -4013,16 +4954,34 @@
   
     closeCardBtn.addEventListener('click', () => closeCard());
   
-    // パターンB テキスト編集操作
-    editFab.addEventListener('click', () => {
-      state.isTextEditing = true;
-      renderCard();
-      textEdit.focus();
+    editFab.addEventListener('click', async () => {
+      if (state.isTextEditing) {
+        await commitTextEditIfNeeded();
+        renderCard();
+      } else {
+        state.isTextEditing = true;
+        renderCard();
+        textEdit.focus();
+      }
     });
   
-    doneEditBtn.addEventListener('click', async () => {
-      await commitTextEditIfNeeded();
-      renderCard();
+    fontToggleBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+    fontToggleBtn.addEventListener('click', () => {
+      const ann = getOpenAnnotation(state);
+      if (!ann || !ann.note) return;
+      const curFont = getNoteTextStyle(ann).fontFamily;
+      const idx = TEXT_FONTS.findIndex((f) => f.id === curFont);
+      const nextFont = TEXT_FONTS[(idx + 1) % TEXT_FONTS.length];
+      applyTextStylePatch({ f: nextFont.id });
+    });
+  
+    linkToggleBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+    linkToggleBtn.addEventListener('click', () => {
+      if (activePanelMode === 'url' || activePanelMode === 'note') {
+        closeInlinePanel();
+      } else {
+        openInlinePanel('url');
+      }
     });
   
     textEdit.addEventListener('input', () => {
@@ -4037,13 +4996,6 @@
         onBadgesDirty();
       }, 500);
     });
-  
-    // URL挿入・メモリンクはインラインパネルで処理（pointerdownで選択解除を防止）
-    insertUrlBtn.addEventListener('pointerdown', (e) => e.preventDefault());
-    insertUrlBtn.addEventListener('click', () => openInlinePanel('url'));
-  
-    insertNoteBtn.addEventListener('pointerdown', (e) => e.preventDefault());
-    insertNoteBtn.addEventListener('click', () => openInlinePanel('note'));
   
     return {
       openCardForAnnotation,
@@ -4095,7 +5047,7 @@
   
   function matchesAnnotationSearch(ann, terms) {
     if (!terms || terms.length === 0) return true;
-    const noteBody = (ann && ann.note && ann.note.text && ann.note.text.body) || '';
+    const noteBody = stripInlineStyleSyntax((ann && ann.note && ann.note.text && ann.note.text.body) || '');
     const anchorExact = (ann && ann.anchor && (ann.anchor.exact || ann.anchor.headText)) || '';
     const headingText = (ann && ann.anchor && ann.anchor.headingText) || '';
     const haystack = normalizeSearchText(noteBody + ' ' + anchorExact + ' ' + headingText);
@@ -4356,7 +5308,7 @@
         if (ann.note && ann.note.text && ann.note.text.body) {
           const body = document.createElement('div');
           body.className = 'gn-list-item-body';
-          body.textContent = ann.note.text.body;
+          body.textContent = stripInlineStyleSyntax(ann.note.text.body);
           item.appendChild(body);
         }
   

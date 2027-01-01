@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="gn-manager-app" content="1" />
   <title>メモの一覧・整理 | Site Highlighter</title>
-  <link rel="stylesheet" href="./manager.css?v=20270101145737" />
+  <link rel="stylesheet" href="./manager.css?v=20270101151947" />
 </head>
 <body>
   <header class="mgr-header">
@@ -96,6 +96,39 @@
             <div class="mgr-inline-actions">
               <button id="reset-paper-yes" type="button" class="mgr-btn sm danger solid">戻す</button>
               <button id="reset-paper-no" type="button" class="mgr-btn sm">キャンセル</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="mgr-card">
+          <h2 class="mgr-section-title">テキストの初期設定</h2>
+          <p class="mgr-muted-sm" style="margin:0 0 10px;">新しく付箋を作ったときの文字サイズ・フォント・色を設定します。</p>
+          <div class="mgr-text-settings-form">
+            <div class="mgr-ts-row">
+              <span class="mgr-ts-label">文字サイズ</span>
+              <div id="default-text-size-group" class="mgr-inline-actions"></div>
+            </div>
+            <div class="mgr-ts-row">
+              <span class="mgr-ts-label">フォント</span>
+              <div id="default-text-font-group" class="mgr-inline-actions"></div>
+            </div>
+            <div class="mgr-ts-row">
+              <span class="mgr-ts-label">文字色</span>
+              <div class="mgr-inline-actions">
+                <input id="default-text-color-input" type="color" value="#1F2937" class="mgr-hw-color-input" aria-label="初期文字色" />
+                <div id="default-text-color-swatches" class="mgr-inline-actions"></div>
+              </div>
+            </div>
+            <div id="default-text-preview" class="mgr-ts-preview">新しい付箋のテキストはこの見た目で入力されます。</div>
+          </div>
+          <div class="mgr-inline-actions" style="margin-top:10px;">
+            <button id="reset-text-settings-btn" type="button" class="mgr-btn">デフォルトに戻す</button>
+          </div>
+          <div id="reset-text-confirm" class="mgr-confirm-bar hidden" style="margin-top:8px;">
+            <span>テキストの初期設定とカラープリセットを初期状態に戻しますか？</span>
+            <div class="mgr-inline-actions">
+              <button id="reset-text-yes" type="button" class="mgr-btn sm danger solid">戻す</button>
+              <button id="reset-text-no" type="button" class="mgr-btn sm">キャンセル</button>
             </div>
           </div>
         </div>
@@ -199,6 +232,6 @@
 
   <div id="mgr-toast" class="mgr-toast" role="status" aria-live="polite"></div>
 
-  <script src="./manager.js?v=20270101145737"></script>
+  <script src="./manager.js?v=20270101151947"></script>
 </body>
 </html>

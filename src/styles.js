@@ -522,13 +522,261 @@ export const UI_STYLES = `
   .gn-text-toolbar {
     display: none;
     align-items: center;
-    gap: 6px;
-    padding: 6px 8px;
-    background: rgba(255,255,255,0.85);
+    gap: 5px;
+    padding: 5px 7px;
+    background: rgba(255,255,255,0.92);
     border-bottom: 1px solid rgba(0,0,0,0.10);
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .gn-text-toolbar::-webkit-scrollbar {
+    display: none;
   }
   .gn-text-toolbar.open {
     display: flex;
+  }
+  .gn-tb-size-group {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(0,0,0,0.07);
+    border-radius: 7px;
+    padding: 2px;
+    gap: 1px;
+    flex-shrink: 0;
+  }
+  .gn-tb-size-btn {
+    border: none;
+    background: transparent;
+    color: #4b5563;
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    line-height: 1;
+  }
+  .gn-tb-size-btn.active {
+    background: #fff;
+    color: #111827;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.15);
+  }
+  .gn-tb-font-btn {
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #111827;
+    border-radius: 6px;
+    height: 26px;
+    padding: 0 7px;
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .gn-tb-div {
+    width: 1px;
+    height: 18px;
+    background: rgba(0,0,0,0.12);
+    flex-shrink: 0;
+    margin: 0 1px;
+  }
+  .gn-tb-colors {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .gn-tb-color-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,0,0,0.18);
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+  .gn-tb-color-btn.active {
+    box-shadow: 0 0 0 2.5px rgba(0,0,0,0.18);
+  }
+  .gn-tb-add-btn {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 1.5px dashed #6b7280;
+    background: transparent;
+    color: #4b5563;
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    line-height: 1;
+    flex-shrink: 0;
+  }
+  .gn-tb-link-btn {
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #1f2937;
+    border-radius: 6px;
+    width: 28px;
+    height: 26px;
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    margin-left: auto;
+  }
+  .gn-tb-link-btn.active {
+    border-color: #2563eb;
+    background: #eff6ff;
+    color: #1d4ed8;
+  }
+  .gn-link-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px;
+    padding: 3px;
+    border-radius: 8px;
+    background: #e2e8f0;
+  }
+  .gn-color-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 10px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 12px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .gn-color-nav-btn {
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #1f2937;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 0;
+    font-size: 14px;
+    line-height: 1;
+  }
+  .gn-preset-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px 8px;
+    justify-items: center;
+    padding: 8px 4px;
+  }
+  .gn-preset-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1px solid rgba(0,0,0,0.16);
+    padding: 0;
+    cursor: pointer;
+  }
+  .gn-preset-dot.active {
+    outline: 2.5px solid #2563eb;
+    outline-offset: 2px;
+  }
+  .gn-preset-add {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 1.5px dashed #6b7280;
+    background: transparent;
+    color: #4b5563;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+  }
+  .gn-matrix-grid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    border-radius: 8px;
+    overflow: hidden;
+    border: 1px solid #cbd5e1;
+  }
+  .gn-matrix-cell {
+    aspect-ratio: 1 / 0.85;
+    border: none;
+    padding: 0;
+    cursor: pointer;
+  }
+  .gn-matrix-cell.picked {
+    outline: 2px solid #fff;
+    outline-offset: -2px;
+    position: relative;
+    z-index: 2;
+  }
+  .gn-custom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .gn-hex-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    border: 1px solid #cbd5e1;
+    font-size: 11px;
+    font-weight: 700;
+    color: #475569;
+  }
+  .gn-hex-input {
+    width: 58px;
+    border: none;
+    background: transparent;
+    color: #0f172a;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px;
+    font-weight: 600;
+    outline: none;
+  }
+  .gn-wheel-input {
+    width: 28px;
+    height: 28px;
+    border: 1px solid #cbd5e1;
+    border-radius: 50%;
+    padding: 0;
+    background: transparent;
+    cursor: pointer;
+    overflow: hidden;
+  }
+  .gn-color-delete-btn {
+    border: none;
+    background: transparent;
+    color: #dc2626;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 8px;
+    align-self: center;
   }
   .gn-text-view {
     flex: 1;
@@ -684,7 +932,7 @@ export const UI_STYLES = `
     outline: none;
     resize: none;
     background: transparent;
-    padding: 12px;
+    padding: 12px 12px 52px;
     font-size: 14px;
     line-height: 1.65;
     color: #111;
@@ -696,6 +944,7 @@ export const UI_STYLES = `
     position: absolute;
     right: 10px;
     bottom: 10px;
+    z-index: 10;
     border: 1px solid rgba(0,0,0,0.18);
     background: rgba(255,255,255,0.92);
     color: #111;
@@ -705,6 +954,11 @@ export const UI_STYLES = `
     font-weight: 700;
     box-shadow: 0 2px 6px rgba(0,0,0,0.14);
     cursor: pointer;
+  }
+  .gn-edit-fab.done {
+    border-color: #2563eb;
+    background: #2563eb;
+    color: #fff;
   }
   /* 手書き面（500x500 SVG・左右余白なしの完全1:1正方形） */
   .gn-svg-wrap {

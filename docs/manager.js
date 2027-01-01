@@ -28,11 +28,75 @@
       defaultFingerDraw: true,
       penAutoHighlight: true,
       defaultPenColor: '#1E293B',
-      defaultPenWidth: 2.5
+      defaultPenWidth: 2.5,
+      defaultTextSize: 'md',
+      defaultTextFont: 'sans',
+      defaultTextColor: '#1F2937',
+      textQuickColors: ['#DC2626', '#2563EB', '#1F2937'],
+      textColorPresets: [
+        '#1F2937', '#5F6368', '#9AA0A6', '#C6C9CE', '#7B1FA2',
+        '#DC2626', '#F25C54', '#F4978E', '#F29900', '#2563EB',
+        '#0D47A1', '#0B8043', '#7CB342', '#CA8A04', '#795548'
+      ]
     },
     pages: {},
     updatedAt: new Date().toISOString()
   };
+
+  const TEXT_SIZES = [
+    { id: 'sm', label: '小', px: 12 },
+    { id: 'md', label: '中', px: 14 },
+    { id: 'lg', label: '大', px: 18 }
+  ];
+
+  const TEXT_FONTS = [
+    { id: 'sans', label: 'ゴシック', css: '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif' },
+    { id: 'serif', label: '明朝', css: '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif' },
+    { id: 'round', label: '丸ゴシック', css: '"Hiragino Maru Gothic ProN", "Yu Gothic", "Rounded Mplus 1c", sans-serif' },
+    { id: 'mono', label: '等幅', css: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace' }
+  ];
+
+  function isValidHexColor(val) {
+    return typeof val === 'string' && /^#[0-9a-fA-F]{6}$/.test(val.trim());
+  }
+
+  function normalizeHexColor(val, fallback = '#1F2937') {
+    if (typeof val !== 'string') return fallback;
+    const t = val.trim();
+    const h = t.startsWith('#') ? t : '#' + t;
+    return /^#[0-9a-fA-F]{6}$/.test(h) ? h.toUpperCase() : fallback;
+  }
+
+  function getTextSizePx(sizeId) {
+    const f = TEXT_SIZES.find((s) => s.id === sizeId);
+    if (f) return f.px;
+    const n = Number(sizeId);
+    return Number.isFinite(n) && n >= 11 && n <= 24 ? n : 14;
+  }
+
+  function getTextFontCss(fontId) {
+    const f = TEXT_FONTS.find((x) => x.id === fontId);
+    return f ? f.css : TEXT_FONTS[0].css;
+  }
+
+  function parseInlineStyleAttrs(attrStr) {
+    const res = {};
+    for (const part of String(attrStr || '').split(',')) {
+      const idx = part.indexOf('=');
+      if (idx <= 0) continue;
+      const k = part.slice(0, idx).trim();
+      const v = part.slice(idx + 1).trim();
+      if (k === 'c' && isValidHexColor(v)) res.c = v.toUpperCase();
+      else if (k === 's' && TEXT_SIZES.some((sz) => sz.id === v)) res.s = v;
+      else if (k === 'f' && TEXT_FONTS.some((fn) => fn.id === v)) res.f = v;
+    }
+    return res;
+  }
+
+  function stripInlineStyleSyntax(bodyText) {
+    if (!bodyText || typeof bodyText !== 'string') return '';
+    return bodyText.replace(/\{style:[a-zA-Z0-9#,=_-]+\|([^{}]+)\}/g, '$1');
+  }
 
   const FILTERS = [
     { id: 'all', label: 'すべて' },
@@ -735,16 +799,14 @@
     return { urlHash: null, annId: clean };
   }
 
-  function renderSafeNoteText(container, bodyText, pageData) {
-    container.textContent = '';
-    if (!bodyText) return;
+  function appendSafeNoteLinks(parentEl, textChunk, pageData) {
     const tokenRegex = /(\[\[note:([^|\]]+)\|([^\]]+)\]\]|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
     let lastIndex = 0;
-    let match = tokenRegex.exec(bodyText);
+    let match = tokenRegex.exec(textChunk);
 
     while (match !== null) {
       if (match.index > lastIndex) {
-        container.appendChild(document.createTextNode(bodyText.slice(lastIndex, match.index)));
+        parentEl.appendChild(document.createTextNode(textChunk.slice(lastIndex, match.index)));
       }
       if (match[2] && match[3]) {
         const parsed = parseNoteLinkTarget(match[2]);
@@ -788,7 +850,7 @@
             setTimeout(() => targetEl.classList.remove('mgr-ann-highlight'), 1400);
           }
         });
-        container.appendChild(a);
+        parentEl.appendChild(a);
       } else if (match[4] && match[5]) {
         const safeHref = safeHttpUrl(match[5]);
         if (safeHref) {
@@ -798,17 +860,52 @@
           a.href = safeHref;
           a.target = '_blank';
           a.rel = 'noopener noreferrer';
-          container.appendChild(a);
+          parentEl.appendChild(a);
         } else {
-          container.appendChild(document.createTextNode(match[0]));
+          parentEl.appendChild(document.createTextNode(match[0]));
         }
       }
       lastIndex = tokenRegex.lastIndex;
-      match = tokenRegex.exec(bodyText);
+      match = tokenRegex.exec(textChunk);
+    }
+
+    if (lastIndex < textChunk.length) {
+      parentEl.appendChild(document.createTextNode(textChunk.slice(lastIndex)));
+    }
+  }
+
+  function renderSafeNoteText(container, bodyText, pageData, noteTextObj) {
+    container.textContent = '';
+    if (noteTextObj && typeof noteTextObj === 'object') {
+      if (noteTextObj.fontSize) container.style.fontSize = getTextSizePx(noteTextObj.fontSize) + 'px';
+      if (noteTextObj.fontFamily) container.style.fontFamily = getTextFontCss(noteTextObj.fontFamily);
+      if (noteTextObj.color && isValidHexColor(noteTextObj.color)) {
+        container.style.color = normalizeHexColor(noteTextObj.color);
+      }
+    }
+    if (!bodyText) return;
+    const styleRegex = /\{style:([a-zA-Z0-9#,=_-]+)\|([^{}]+)\}/g;
+    let lastIndex = 0;
+    let match = styleRegex.exec(bodyText);
+
+    while (match !== null) {
+      if (match.index > lastIndex) {
+        appendSafeNoteLinks(container, bodyText.slice(lastIndex, match.index), pageData);
+      }
+      const attrs = parseInlineStyleAttrs(match[1]);
+      const span = document.createElement('span');
+      if (attrs.c) span.style.color = attrs.c;
+      if (attrs.s) span.style.fontSize = getTextSizePx(attrs.s) + 'px';
+      if (attrs.f) span.style.fontFamily = getTextFontCss(attrs.f);
+      appendSafeNoteLinks(span, match[2], pageData);
+      container.appendChild(span);
+
+      lastIndex = styleRegex.lastIndex;
+      match = styleRegex.exec(bodyText);
     }
 
     if (lastIndex < bodyText.length) {
-      container.appendChild(document.createTextNode(bodyText.slice(lastIndex)));
+      appendSafeNoteLinks(container, bodyText.slice(lastIndex), pageData);
     }
   }
 
@@ -887,7 +984,7 @@
       for (const ann of pd.annotations) {
         if (!matchesFilters(ann, state.searchFilters)) continue;
         if (terms.length > 0) {
-          const noteBody = (ann.note && ann.note.text && ann.note.text.body) || '';
+          const noteBody = stripInlineStyleSyntax((ann.note && ann.note.text && ann.note.text.body) || '');
           const excerpt = (ann.anchor && (ann.anchor.exact || ann.anchor.headText)) || '';
           const heading = (ann.anchor && ann.anchor.headingText) || '';
           const hay = normalizeSearchText(titleText + ' ' + excerpt + ' ' + heading + ' ' + noteBody);
@@ -1144,7 +1241,7 @@
       if (ann.note && ann.note.text && ann.note.text.body) {
         const nt = document.createElement('div');
         nt.className = 'mgr-note-text';
-        renderSafeNoteText(nt, ann.note.text.body, pageData);
+        renderSafeNoteText(nt, ann.note.text.body, pageData, ann.note.text);
         textCol.appendChild(nt);
       }
       body.appendChild(textCol);
@@ -1482,7 +1579,7 @@
     } else if (ann.note && ann.note.text && ann.note.text.body) {
       const nt = document.createElement('div');
       nt.className = 'mgr-note-text';
-      renderSafeNoteText(nt, ann.note.text.body, pageData);
+      renderSafeNoteText(nt, ann.note.text.body, pageData, ann.note.text);
       textCol.appendChild(nt);
     }
 
@@ -1698,6 +1795,77 @@
       row.appendChild(delBtn);
       paperList.appendChild(row);
     }
+
+    renderTextSettings();
+  }
+
+  function renderTextSettings() {
+    if (!state.meta) return;
+    if (!state.meta.settings) state.meta.settings = deepClone(DEFAULT_META.settings);
+    const s = state.meta.settings;
+    const curSize = TEXT_SIZES.some((x) => x.id === s.defaultTextSize) ? s.defaultTextSize : 'md';
+    const curFont = TEXT_FONTS.some((x) => x.id === s.defaultTextFont) ? s.defaultTextFont : 'sans';
+    const curColor = normalizeHexColor(s.defaultTextColor, '#1F2937');
+
+    const sizeHost = document.getElementById('default-text-size-group');
+    const fontHost = document.getElementById('default-text-font-group');
+    const colorInput = document.getElementById('default-text-color-input');
+    const swatchHost = document.getElementById('default-text-color-swatches');
+    const preview = document.getElementById('default-text-preview');
+    if (!sizeHost || !fontHost || !colorInput || !swatchHost || !preview) return;
+
+    sizeHost.textContent = '';
+    for (const sz of TEXT_SIZES) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mgr-btn sm' + (curSize === sz.id ? ' primary' : '');
+      btn.textContent = sz.label + '（' + sz.px + 'px）';
+      btn.addEventListener('click', async () => {
+        state.meta.settings.defaultTextSize = sz.id;
+        state.meta = await api.saveMeta(state.meta);
+        renderTextSettings();
+        showToast('初期文字サイズを更新しました');
+      });
+      sizeHost.appendChild(btn);
+    }
+
+    fontHost.textContent = '';
+    for (const fn of TEXT_FONTS) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'mgr-btn sm' + (curFont === fn.id ? ' primary' : '');
+      btn.textContent = fn.label;
+      btn.addEventListener('click', async () => {
+        state.meta.settings.defaultTextFont = fn.id;
+        state.meta = await api.saveMeta(state.meta);
+        renderTextSettings();
+        showToast('初期フォントを更新しました');
+      });
+      fontHost.appendChild(btn);
+    }
+
+    colorInput.value = curColor;
+
+    swatchHost.textContent = '';
+    const quickSwatches = ['#1F2937', '#DC2626', '#2563EB', '#0B8043', '#7B1FA2'];
+    for (const hex of quickSwatches) {
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      sw.className = 'mgr-hw-swatch' + (curColor === hex ? ' active' : '');
+      sw.style.background = hex;
+      sw.setAttribute('aria-label', hex);
+      sw.addEventListener('click', async () => {
+        state.meta.settings.defaultTextColor = hex;
+        state.meta = await api.saveMeta(state.meta);
+        renderTextSettings();
+        showToast('初期文字色を更新しました');
+      });
+      swatchHost.appendChild(sw);
+    }
+
+    preview.style.fontSize = getTextSizePx(curSize) + 'px';
+    preview.style.fontFamily = getTextFontCss(curFont);
+    preview.style.color = curColor;
   }
 
   // =========================================================
@@ -1800,6 +1968,40 @@
       renderLibraryDetail();
       showToast('紙色をデフォルトに戻しました');
     });
+
+    const defaultTextColorInput = document.getElementById('default-text-color-input');
+    if (defaultTextColorInput) {
+      defaultTextColorInput.addEventListener('change', async () => {
+        if (!state.meta.settings) state.meta.settings = deepClone(DEFAULT_META.settings);
+        state.meta.settings.defaultTextColor = normalizeHexColor(defaultTextColorInput.value, '#1F2937');
+        state.meta = await api.saveMeta(state.meta);
+        renderTextSettings();
+        showToast('初期文字色を更新しました');
+      });
+    }
+
+    const resetTextConfirm = document.getElementById('reset-text-confirm');
+    const resetTextBtn = document.getElementById('reset-text-settings-btn');
+    if (resetTextBtn && resetTextConfirm) {
+      resetTextBtn.addEventListener('click', () => {
+        resetTextConfirm.classList.toggle('hidden');
+      });
+      document.getElementById('reset-text-no').addEventListener('click', () => {
+        resetTextConfirm.classList.add('hidden');
+      });
+      document.getElementById('reset-text-yes').addEventListener('click', async () => {
+        if (!state.meta.settings) state.meta.settings = deepClone(DEFAULT_META.settings);
+        state.meta.settings.defaultTextSize = DEFAULT_META.settings.defaultTextSize;
+        state.meta.settings.defaultTextFont = DEFAULT_META.settings.defaultTextFont;
+        state.meta.settings.defaultTextColor = DEFAULT_META.settings.defaultTextColor;
+        state.meta.settings.textQuickColors = deepClone(DEFAULT_META.settings.textQuickColors);
+        state.meta.settings.textColorPresets = deepClone(DEFAULT_META.settings.textColorPresets);
+        state.meta = await api.saveMeta(state.meta);
+        resetTextConfirm.classList.add('hidden');
+        renderTextSettings();
+        showToast('テキストの初期設定をデフォルトに戻しました');
+      });
+    }
 
     document.getElementById('export-json-btn').addEventListener('click', async () => {
       const backup = await api.exportAll();

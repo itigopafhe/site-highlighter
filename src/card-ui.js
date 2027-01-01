@@ -1,8 +1,28 @@
-import { PAPER_TEMPLATES, SVG_NS } from './constants.js';
+import {
+  DEFAULT_TEXT_COLOR_PRESETS,
+  DEFAULT_TEXT_QUICK_COLORS,
+  PAPER_TEMPLATES,
+  SVG_NS,
+  TEXT_FONTS,
+  TEXT_SIZES
+} from './constants.js';
 import { createHandwritingController } from './handwriting.js';
 import { getHighlightColor, getOpenAnnotation, getPaperColor } from './state.js';
-import { loadPageDataByHash } from './storage.js';
-import { createEmptyNote, normalizeInputUrl, noteHasContent, noteHasHandwriting, noteHasText } from './utils.js';
+import { loadPageDataByHash, saveMeta } from './storage.js';
+import {
+  applyInlineStyleToSelection,
+  createEmptyNote,
+  getTextFontCss,
+  getTextSizePx,
+  isDarkHexColor,
+  normalizeHexColor,
+  normalizeInputUrl,
+  noteHasContent,
+  noteHasHandwriting,
+  noteHasText,
+  parseInlineStyleAttrs,
+  stripInlineStyleSyntax
+} from './utils.js';
 
 const LINK_PICKER_FILTERS = [
   { id: 'all', label: 'すべて' },
@@ -11,7 +31,62 @@ const LINK_PICKER_FILTERS = [
   { id: 'handwriting', label: '手書き' }
 ];
 
-// [[note:annId|表示名]] および将来の [[note:urlHash/annId|表示名]] を分解
+const MATRIX_HUES = [null, 0, 22, 42, 60, 105, 145, 185, 212, 240, 275, 320];
+const MATRIX_LIGHTS = [18, 30, 42, 52, 62, 74, 85];
+
+function hslToHex(h, s, l) {
+  const sn = s / 100;
+  const ln = l / 100;
+  const k = (n) => (n + h / 30) % 12;
+  const a = sn * Math.min(ln, 1 - ln);
+  const f = (n) => ln - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+  return (
+    '#' +
+    [f(0), f(8), f(4)]
+      .map((x) => Math.round(x * 255).toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  );
+}
+
+function createLinkIconSvg() {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.7');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+
+  const p1 = document.createElementNS(SVG_NS, 'path');
+  p1.setAttribute('d', 'M6.8 9.2a3.1 3.1 0 0 0 4.4 0l1.8-1.8a3.1 3.1 0 0 0-4.4-4.4L7.6 4');
+  const p2 = document.createElementNS(SVG_NS, 'path');
+  p2.setAttribute('d', 'M9.2 6.8a3.1 3.1 0 0 0-4.4 0L3 8.6A3.1 3.1 0 0 0 7.4 13l1-1');
+  svg.appendChild(p1);
+  svg.appendChild(p2);
+  return svg;
+}
+
+function createChevronSvg(color, dir = 'right') {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 10 10');
+  svg.setAttribute('width', '10');
+  svg.setAttribute('height', '10');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', color);
+  svg.setAttribute('stroke-width', '1.8');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+
+  const p = document.createElementNS(SVG_NS, 'path');
+  p.setAttribute('d', dir === 'left' ? 'M6.5 2 L3.5 5 L6.5 8' : 'M3.5 2 L6.5 5 L3.5 8');
+  svg.appendChild(p);
+  return svg;
+}
+
+// [[note:annId|表示名]] および [[note:urlHash/annId|表示名]] を分解
 export function parseNoteLinkTarget(rawTarget) {
   const cleaned = String(rawTarget || '').trim();
   const slashIdx = cleaned.indexOf('/');
@@ -28,9 +103,9 @@ export function parseNoteLinkTarget(rawTarget) {
 }
 
 // =========================================================
-// 正方形フローティング付箋カード（回転なし即時切替・パターンB）
+// フローティング付箋カード
 // ヘッダー右側：[ 削除 ] [ ⋯ ] [ × ] ＋ ヘッダー直下インライン削除確認バー
-// テキスト面：「URL挿入」「メモリンク」インラインパネル（window.prompt廃止）
+// テキスト面：1行クイック装飾バー（サイズ・フォント・色3枠+追加・リンクアイコン）
 // =========================================================
 export function createCardController({
   state,
@@ -47,7 +122,8 @@ export function createCardController({
   let textSaveTimer = null;
   let isDeleteBarOpen = false;
   let savedSelection = { start: 0, end: 0, text: '' };
-  let activePanelMode = null; // null | 'url' | 'note'
+  let activePanelMode = null; // null | 'url' | 'note' | 'color-presets' | 'color-custom'
+  let activeColorSlot = 2;
   let pickerFilterTypes = [];
   let pickerScope = 'current';
   let pickerSelectedAnnId = null;
@@ -93,7 +169,7 @@ export function createCardController({
   segHwBtn.appendChild(segHwDot);
   segBox.appendChild(segHwBtn);
 
-  // ヘッダー右側：[ 削除 ] [ ⋯ ] [ × ] の順（誤タップ防止）
+  // ヘッダー右側：[ 削除 ] [ ⋯ ] [ × ]
   const headerActions = document.createElement('div');
   headerActions.className = 'gn-header-actions';
   cardHeader.appendChild(headerActions);
@@ -123,40 +199,55 @@ export function createCardController({
   deleteBar.className = 'gn-delete-bar';
   card.appendChild(deleteBar);
 
-  // 設定ドロップダウン（「拡大」「固定」トグルを内包）
+  // 設定ドロップダウン
   const cardMenu = document.createElement('div');
   cardMenu.className = 'gn-card-menu';
   card.appendChild(cardMenu);
 
-  // 正方形の紙面エリア
+  // 紙面エリア
   const paperBody = document.createElement('div');
   paperBody.className = 'gn-paper-body';
   card.appendChild(paperBody);
 
-  // --- テキスト面（パターンB） ---
+  // --- テキスト面 ---
   const textPane = document.createElement('div');
   textPane.className = 'gn-pane gn-pane-overlay gn-text-pane';
   paperBody.appendChild(textPane);
 
+  // 1行クイック装飾バー（サイズ3枠・フォント・文字色3枠+追加・モノクロSVGリンクボタン）
   const textToolbar = document.createElement('div');
   textToolbar.className = 'gn-text-toolbar';
   textPane.appendChild(textToolbar);
 
-  const insertUrlBtn = document.createElement('button');
-  insertUrlBtn.className = 'gn-chip-btn';
-  insertUrlBtn.textContent = 'URL挿入';
-  textToolbar.appendChild(insertUrlBtn);
+  const sizeGroup = document.createElement('div');
+  sizeGroup.className = 'gn-tb-size-group';
+  textToolbar.appendChild(sizeGroup);
 
-  const insertNoteBtn = document.createElement('button');
-  insertNoteBtn.className = 'gn-chip-btn';
-  insertNoteBtn.textContent = 'メモリンク';
-  textToolbar.appendChild(insertNoteBtn);
+  const fontToggleBtn = document.createElement('button');
+  fontToggleBtn.type = 'button';
+  fontToggleBtn.className = 'gn-tb-font-btn';
+  fontToggleBtn.title = 'フォントを切り替え';
+  textToolbar.appendChild(fontToggleBtn);
 
-  const doneEditBtn = document.createElement('button');
-  doneEditBtn.className = 'gn-chip-btn active';
-  doneEditBtn.style.marginLeft = 'auto';
-  doneEditBtn.textContent = '完了';
-  textToolbar.appendChild(doneEditBtn);
+  const tbDiv1 = document.createElement('div');
+  tbDiv1.className = 'gn-tb-div';
+  textToolbar.appendChild(tbDiv1);
+
+  const quickColorGroup = document.createElement('div');
+  quickColorGroup.className = 'gn-tb-colors';
+  textToolbar.appendChild(quickColorGroup);
+
+  const tbDiv2 = document.createElement('div');
+  tbDiv2.className = 'gn-tb-div';
+  textToolbar.appendChild(tbDiv2);
+
+  const linkToggleBtn = document.createElement('button');
+  linkToggleBtn.type = 'button';
+  linkToggleBtn.className = 'gn-tb-link-btn';
+  linkToggleBtn.title = 'URL・メモリンクを挿入';
+  linkToggleBtn.setAttribute('aria-label', 'リンクを挿入');
+  linkToggleBtn.appendChild(createLinkIconSvg());
+  textToolbar.appendChild(linkToggleBtn);
 
   const textView = document.createElement('div');
   textView.className = 'gn-text-view';
@@ -164,15 +255,17 @@ export function createCardController({
 
   const textEdit = document.createElement('textarea');
   textEdit.className = 'gn-text-edit';
-  textEdit.placeholder = 'メモを入力（[表示名](https://...) や メモリンクに対応）';
+  textEdit.placeholder = 'メモを入力（文字選択で部分装飾・リンク挿入に対応）';
   textPane.appendChild(textEdit);
 
+  // 右下FAB：閲覧時は「編集」、編集時は「完了」
   const editFab = document.createElement('button');
+  editFab.type = 'button';
   editFab.className = 'gn-edit-fab';
   editFab.textContent = '編集';
   textPane.appendChild(editFab);
 
-  // テキスト面内インラインパネル（URL挿入 / メモリンク）
+  // テキスト面内インラインパネル（リンク挿入 / カラープリセット / カスタムカラー）
   const inlinePanel = document.createElement('div');
   inlinePanel.className = 'gn-inline-panel';
   textPane.appendChild(inlinePanel);
@@ -204,6 +297,166 @@ export function createCardController({
     onListDirty,
     showToast
   });
+
+  // テキスト設定ヘルパー
+  function getQuickColors() {
+    const arr = state.meta && state.meta.settings && state.meta.settings.textQuickColors;
+    return Array.isArray(arr) && arr.length > 0 ? arr : [...DEFAULT_TEXT_QUICK_COLORS];
+  }
+
+  function getColorPresets() {
+    const arr = state.meta && state.meta.settings && state.meta.settings.textColorPresets;
+    return Array.isArray(arr) && arr.length > 0 ? arr : [...DEFAULT_TEXT_COLOR_PRESETS];
+  }
+
+  function getNoteTextStyle(ann) {
+    const settings = (state.meta && state.meta.settings) || {};
+    const t = (ann && ann.note && ann.note.text) || {};
+    return {
+      fontSize: t.fontSize || settings.defaultTextSize || 'md',
+      fontFamily: t.fontFamily || settings.defaultTextFont || 'sans',
+      color: normalizeHexColor(t.color || settings.defaultTextColor, '#1F2937')
+    };
+  }
+
+  function syncActiveColorSlotToNote(ann) {
+    const quick = getQuickColors();
+    const noteColor = getNoteTextStyle(ann).color.toUpperCase();
+    const foundIdx = quick.findIndex((c) => normalizeHexColor(c) === noteColor);
+    if (foundIdx >= 0) {
+      activeColorSlot = foundIdx;
+    } else if (activeColorSlot >= quick.length) {
+      activeColorSlot = quick.length - 1;
+    }
+  }
+
+  function applyTextareaBaseStyle(ann) {
+    const style = getNoteTextStyle(ann);
+    textEdit.style.fontSize = getTextSizePx(style.fontSize) + 'px';
+    textEdit.style.fontFamily = getTextFontCss(style.fontFamily);
+    textEdit.style.color = style.color;
+  }
+
+  async function applyTextStylePatch(patch, useSavedSelection = false) {
+    const ann = getOpenAnnotation(state);
+    if (!ann || !ann.note) return;
+    if (!ann.note.text) ann.note.text = { body: '' };
+
+    const selStart = useSavedSelection
+      ? savedSelection.start
+      : typeof textEdit.selectionStart === 'number'
+      ? textEdit.selectionStart
+      : 0;
+    const selEnd = useSavedSelection
+      ? savedSelection.end
+      : typeof textEdit.selectionEnd === 'number'
+      ? textEdit.selectionEnd
+      : selStart;
+
+    if (selEnd > selStart) {
+      // 選択範囲へインライン記法を適用
+      const updated = applyInlineStyleToSelection(textEdit.value, selStart, selEnd, patch);
+      textEdit.value = updated.text;
+      ann.note.text.body = updated.text;
+      ann.note.hasContent = noteHasContent(ann.note);
+      ann.updatedAt = new Date().toISOString();
+      savedSelection = {
+        start: updated.start,
+        end: updated.end,
+        text: updated.text.slice(updated.start, updated.end)
+      };
+      if (!activePanelMode) {
+        textEdit.focus();
+        textEdit.setSelectionRange(updated.start, updated.end);
+      }
+      await onSave();
+      onBadgesDirty();
+      renderTextToolbar(ann);
+      return;
+    }
+
+    // 未選択時は付箋全体へ適用
+    if (patch.s) ann.note.text.fontSize = patch.s;
+    if (patch.f) ann.note.text.fontFamily = patch.f;
+    if (patch.c) ann.note.text.color = normalizeHexColor(patch.c, '#1F2937');
+    ann.updatedAt = new Date().toISOString();
+    applyTextareaBaseStyle(ann);
+    renderTextToolbar(ann);
+    await onSave();
+  }
+
+  function renderTextToolbar(ann) {
+    const style = getNoteTextStyle(ann);
+    const quick = getQuickColors();
+    if (activeColorSlot >= quick.length) activeColorSlot = quick.length - 1;
+
+    // サイズ3枠（小・中・大）
+    sizeGroup.textContent = '';
+    const previewPx = [11, 13.5, 16];
+    TEXT_SIZES.forEach((sz, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gn-tb-size-btn' + (style.fontSize === sz.id ? ' active' : '');
+      btn.style.fontSize = previewPx[idx] + 'px';
+      btn.textContent = 'A';
+      btn.title = '文字サイズ：' + sz.label + '（' + sz.px + 'px）';
+      btn.addEventListener('pointerdown', (e) => e.preventDefault());
+      btn.addEventListener('click', () => applyTextStylePatch({ s: sz.id }));
+      sizeGroup.appendChild(btn);
+    });
+
+    // フォント切替ボタン
+    const currentFont = TEXT_FONTS.find((f) => f.id === style.fontFamily) || TEXT_FONTS[0];
+    fontToggleBtn.textContent = currentFont.label;
+
+    // クイックカラー枠 + 追加ボタン
+    quickColorGroup.textContent = '';
+    quick.forEach((hex, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      const isAct = idx === activeColorSlot;
+      btn.className = 'gn-tb-color-btn' + (isAct ? ' active' : '');
+      btn.style.backgroundColor = hex;
+      btn.title = isAct ? 'タップしてプリセット一覧を開く' : '文字色を変更';
+      if (isAct) {
+        btn.appendChild(createChevronSvg(isDarkHexColor(hex) ? '#FFFFFF' : '#111827', 'right'));
+      }
+      btn.addEventListener('pointerdown', (e) => e.preventDefault());
+      btn.addEventListener('click', () => {
+        if (idx === activeColorSlot) {
+          if (activePanelMode === 'color-presets') {
+            closeInlinePanel();
+          } else {
+            openInlinePanel('color-presets');
+          }
+        } else {
+          activeColorSlot = idx;
+          applyTextStylePatch({ c: hex });
+        }
+      });
+      quickColorGroup.appendChild(btn);
+    });
+
+    const addColorBtn = document.createElement('button');
+    addColorBtn.type = 'button';
+    addColorBtn.className = 'gn-tb-add-btn';
+    addColorBtn.textContent = '+';
+    addColorBtn.title = 'カスタム色を選ぶ';
+    addColorBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+    addColorBtn.addEventListener('click', () => {
+      if (activePanelMode === 'color-custom') {
+        closeInlinePanel();
+      } else {
+        openInlinePanel('color-custom');
+      }
+    });
+    quickColorGroup.appendChild(addColorBtn);
+
+    linkToggleBtn.classList.toggle(
+      'active',
+      activePanelMode === 'url' || activePanelMode === 'note'
+    );
+  }
 
   // カードドラッグ移動（ヘッダー余白）
   let cardDragActive = false;
@@ -254,6 +507,8 @@ export function createCardController({
     pickerSelectedAnnId = null;
     inlinePanel.classList.remove('open');
     inlinePanel.textContent = '';
+    const ann = getOpenAnnotation(state);
+    if (ann && ann.note) renderTextToolbar(ann);
   }
 
   function captureTextareaSelection() {
@@ -288,15 +543,47 @@ export function createCardController({
     return 'メモ';
   }
 
+  function buildLinkPanelTabs(activeTab) {
+    const tabs = document.createElement('div');
+    tabs.className = 'gn-link-tabs';
+    for (const item of [
+      { id: 'url', label: 'URLリンク' },
+      { id: 'note', label: 'メモリンク' }
+    ]) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gn-list-filter-btn' + (activeTab === item.id ? ' active' : '');
+      btn.textContent = item.label;
+      btn.addEventListener('click', () => {
+        if (activePanelMode === item.id) return;
+        activePanelMode = item.id;
+        if (item.id === 'url') {
+          renderUrlInsertPanel();
+        } else {
+          pickerFilterTypes = [];
+          pickerScope = 'current';
+          pickerSelectedAnnId = null;
+          pickerSelectedUrlHash = null;
+          otherPageCandidates = null;
+          otherPageLoading = false;
+          renderNoteLinkPickerPanel();
+        }
+      });
+      tabs.appendChild(btn);
+    }
+    return tabs;
+  }
+
   function renderUrlInsertPanel() {
     inlinePanel.textContent = '';
 
     const head = document.createElement('div');
     head.className = 'gn-panel-head';
     const title = document.createElement('span');
-    title.textContent = 'URLリンクを挿入';
+    title.textContent = 'リンクを挿入';
     head.appendChild(title);
     const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
     closeBtn.className = 'gn-icon-btn';
     closeBtn.textContent = '×';
     closeBtn.addEventListener('click', closeInlinePanel);
@@ -305,6 +592,7 @@ export function createCardController({
 
     const body = document.createElement('div');
     body.className = 'gn-panel-body';
+    body.appendChild(buildLinkPanelTabs('url'));
 
     const urlField = document.createElement('div');
     urlField.className = 'gn-panel-field';
@@ -345,12 +633,14 @@ export function createCardController({
     const actions = document.createElement('div');
     actions.className = 'gn-panel-actions';
     const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
     cancelBtn.className = 'gn-chip-btn';
     cancelBtn.textContent = 'キャンセル';
     cancelBtn.addEventListener('click', closeInlinePanel);
     actions.appendChild(cancelBtn);
 
     const okBtn = document.createElement('button');
+    okBtn.type = 'button';
     okBtn.className = 'gn-chip-btn active';
     okBtn.textContent = '挿入';
     okBtn.addEventListener('click', () => {
@@ -375,9 +665,10 @@ export function createCardController({
     const head = document.createElement('div');
     head.className = 'gn-panel-head';
     const title = document.createElement('span');
-    title.textContent = 'メモリンクを挿入';
+    title.textContent = 'リンクを挿入';
     head.appendChild(title);
     const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
     closeBtn.className = 'gn-icon-btn';
     closeBtn.textContent = '×';
     closeBtn.addEventListener('click', closeInlinePanel);
@@ -386,6 +677,7 @@ export function createCardController({
 
     const body = document.createElement('div');
     body.className = 'gn-panel-body';
+    body.appendChild(buildLinkPanelTabs('note'));
 
     // 対象範囲切替（このページ / 他の記事）
     const scopeSeg = document.createElement('div');
@@ -425,7 +717,7 @@ export function createCardController({
     }
     body.appendChild(scopeSeg);
 
-    // 一覧モーダルと同じ4択フィルタ（OR複数選択対応）
+    // 4択フィルタ（OR複数選択対応）
     const filterSeg = document.createElement('div');
     filterSeg.className = 'gn-list-filter-seg';
     for (const f of LINK_PICKER_FILTERS) {
@@ -450,7 +742,6 @@ export function createCardController({
     }
     body.appendChild(filterSeg);
 
-    // 表示名入力欄（選択中文字列があれば初期値に自動入力）
     const labelInput = document.createElement('input');
     labelInput.type = 'text';
     labelInput.className = 'gn-panel-input';
@@ -462,7 +753,6 @@ export function createCardController({
     });
     body.appendChild(labelInput);
 
-    // 候補リスト（自分自身は除外）
     const listEl = document.createElement('div');
     listEl.className = 'gn-picker-list';
 
@@ -574,7 +864,7 @@ export function createCardController({
         if (ann.note && ann.note.text && ann.note.text.body) {
           const notePreview = document.createElement('div');
           notePreview.className = 'gn-list-item-body';
-          notePreview.textContent = ann.note.text.body;
+          notePreview.textContent = stripInlineStyleSyntax(ann.note.text.body);
           item.appendChild(notePreview);
         }
 
@@ -597,12 +887,14 @@ export function createCardController({
     const actions = document.createElement('div');
     actions.className = 'gn-panel-actions';
     const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
     cancelBtn.className = 'gn-chip-btn';
     cancelBtn.textContent = 'キャンセル';
     cancelBtn.addEventListener('click', closeInlinePanel);
     actions.appendChild(cancelBtn);
 
     const insertBtn = document.createElement('button');
+    insertBtn.type = 'button';
     insertBtn.className = 'gn-chip-btn active';
     insertBtn.textContent = '挿入';
     insertBtn.disabled = !pickerSelectedAnnId;
@@ -635,6 +927,217 @@ export function createCardController({
     inlinePanel.classList.add('open');
   }
 
+  // --- ステップ2：カラープリセット一覧パネル ---
+  function renderColorPresetsPanel() {
+    inlinePanel.textContent = '';
+    const quick = getQuickColors();
+    const presets = getColorPresets();
+    const activeHex = normalizeHexColor(quick[activeColorSlot], '#1F2937');
+
+    const head = document.createElement('div');
+    head.className = 'gn-color-head';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'gn-color-nav-btn';
+    closeBtn.textContent = '×';
+    closeBtn.setAttribute('aria-label', '閉じる');
+    closeBtn.addEventListener('click', closeInlinePanel);
+
+    const title = document.createElement('span');
+    title.textContent = '文字のカラー';
+    const spacer = document.createElement('div');
+    spacer.style.width = '26px';
+    head.append(closeBtn, title, spacer);
+    inlinePanel.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'gn-panel-body';
+
+    const grid = document.createElement('div');
+    grid.className = 'gn-preset-grid';
+
+    presets.forEach((hex) => {
+      const norm = normalizeHexColor(hex);
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'gn-preset-dot' + (norm === activeHex ? ' active' : '');
+      dot.style.backgroundColor = norm;
+      dot.title = norm;
+      dot.addEventListener('click', async () => {
+        const nextQuick = [...getQuickColors()];
+        nextQuick[activeColorSlot] = norm;
+        state.meta.settings.textQuickColors = nextQuick;
+        state.meta = await saveMeta(state.meta);
+        await applyTextStylePatch({ c: norm }, true);
+        closeInlinePanel();
+      });
+      grid.appendChild(dot);
+    });
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'gn-preset-add';
+    addBtn.textContent = '+';
+    addBtn.title = 'カスタムカラーを作成';
+    addBtn.addEventListener('click', () => {
+      activePanelMode = 'color-custom';
+      renderColorCustomPanel();
+    });
+    grid.appendChild(addBtn);
+
+    body.appendChild(grid);
+    inlinePanel.appendChild(body);
+    inlinePanel.classList.add('open');
+  }
+
+  // --- ステップ3：カスタムカラー（2Dグリッド・HEX・カラーホイール） ---
+  function renderColorCustomPanel() {
+    inlinePanel.textContent = '';
+    const quick = getQuickColors();
+    let workingHex = normalizeHexColor(quick[activeColorSlot], '#1F2937');
+
+    const head = document.createElement('div');
+    head.className = 'gn-color-head';
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'gn-color-nav-btn';
+    backBtn.setAttribute('aria-label', 'プリセット一覧に戻る');
+    backBtn.appendChild(createChevronSvg('#1f2937', 'left'));
+    backBtn.addEventListener('click', () => {
+      activePanelMode = 'color-presets';
+      renderColorPresetsPanel();
+    });
+
+    const title = document.createElement('span');
+    title.textContent = 'カスタムカラー';
+
+    const doneBtn = document.createElement('button');
+    doneBtn.type = 'button';
+    doneBtn.className = 'gn-chip-btn active';
+    doneBtn.textContent = '完了';
+    doneBtn.addEventListener('click', closeInlinePanel);
+
+    head.append(backBtn, title, doneBtn);
+    inlinePanel.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'gn-panel-body';
+
+    const matrix = document.createElement('div');
+    matrix.className = 'gn-matrix-grid';
+
+    const controls = document.createElement('div');
+    controls.className = 'gn-custom-row';
+
+    const addPresetBtn = document.createElement('button');
+    addPresetBtn.type = 'button';
+    addPresetBtn.className = 'gn-chip-btn';
+    addPresetBtn.textContent = '＋ プリセットに追加';
+
+    const hexPill = document.createElement('div');
+    hexPill.className = 'gn-hex-pill';
+    const hexLbl = document.createElement('span');
+    hexLbl.textContent = 'HEX';
+    const hexInput = document.createElement('input');
+    hexInput.type = 'text';
+    hexInput.className = 'gn-hex-input';
+    hexInput.maxLength = 6;
+    hexInput.value = workingHex.slice(1);
+    hexPill.append(hexLbl, hexInput);
+
+    const wheel = document.createElement('input');
+    wheel.type = 'color';
+    wheel.className = 'gn-wheel-input';
+    wheel.value = workingHex;
+    wheel.title = 'カラーホイールで選択';
+
+    async function commitCustomColor(nextHex) {
+      workingHex = normalizeHexColor(nextHex, workingHex);
+      hexInput.value = workingHex.slice(1);
+      wheel.value = workingHex;
+      matrix.querySelectorAll('.gn-matrix-cell').forEach((c) => {
+        c.classList.toggle('picked', c.dataset.hex === workingHex);
+      });
+      const nextQuick = [...getQuickColors()];
+      nextQuick[activeColorSlot] = workingHex;
+      state.meta.settings.textQuickColors = nextQuick;
+      state.meta = await saveMeta(state.meta);
+      await applyTextStylePatch({ c: workingHex }, true);
+    }
+
+    MATRIX_LIGHTS.forEach((light) => {
+      MATRIX_HUES.forEach((hue) => {
+        const hex =
+          hue === null
+            ? hslToHex(0, 0, Math.round((light - 18) * 1.45))
+            : hslToHex(hue, 82, light);
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'gn-matrix-cell' + (hex === workingHex ? ' picked' : '');
+        cell.dataset.hex = hex;
+        cell.style.backgroundColor = hex;
+        cell.setAttribute('aria-label', hex);
+        cell.addEventListener('click', () => commitCustomColor(hex));
+        matrix.appendChild(cell);
+      });
+    });
+
+    addPresetBtn.addEventListener('click', async () => {
+      const nextPresets = [...getColorPresets()];
+      if (!nextPresets.includes(workingHex)) {
+        nextPresets.push(workingHex);
+        state.meta.settings.textColorPresets = nextPresets;
+        state.meta = await saveMeta(state.meta);
+        showToast('プリセットに追加しました');
+      } else {
+        showToast('すでにプリセットに登録されています');
+      }
+      activePanelMode = 'color-presets';
+      renderColorPresetsPanel();
+    });
+
+    hexInput.addEventListener('change', () => {
+      const clean = hexInput.value.trim().replace(/^#/, '');
+      if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+        commitCustomColor('#' + clean);
+      } else {
+        hexInput.value = workingHex.slice(1);
+      }
+    });
+
+    wheel.addEventListener('input', () => {
+      commitCustomColor(wheel.value);
+    });
+
+    controls.append(addPresetBtn, hexPill, wheel);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'gn-color-delete-btn';
+    delBtn.textContent = 'カラーを削除';
+    delBtn.addEventListener('click', async () => {
+      const currentPresets = [...getColorPresets()];
+      const idx = currentPresets.indexOf(workingHex);
+      if (idx >= 0 && currentPresets.length > 1) {
+        currentPresets.splice(idx, 1);
+        state.meta.settings.textColorPresets = currentPresets;
+        showToast('プリセットから削除しました');
+      }
+      const fallbackHex = DEFAULT_TEXT_QUICK_COLORS[activeColorSlot] || '#1F2937';
+      const nextQuick = [...getQuickColors()];
+      nextQuick[activeColorSlot] = fallbackHex;
+      state.meta.settings.textQuickColors = nextQuick;
+      state.meta = await saveMeta(state.meta);
+      await applyTextStylePatch({ c: fallbackHex }, true);
+      activePanelMode = 'color-presets';
+      renderColorPresetsPanel();
+    });
+
+    body.append(matrix, controls, delBtn);
+    inlinePanel.appendChild(body);
+    inlinePanel.classList.add('open');
+  }
+
   function openInlinePanel(mode) {
     captureTextareaSelection();
     textEdit.blur();
@@ -650,7 +1153,13 @@ export function createCardController({
       otherPageCandidates = null;
       otherPageLoading = false;
       renderNoteLinkPickerPanel();
+    } else if (mode === 'color-presets') {
+      renderColorPresetsPanel();
+    } else if (mode === 'color-custom') {
+      renderColorCustomPanel();
     }
+    const ann = getOpenAnnotation(state);
+    if (ann && ann.note) renderTextToolbar(ann);
   }
 
   function stopTextEditForDeletion() {
@@ -690,7 +1199,6 @@ export function createCardController({
     paperBody.style.backgroundColor = paper.bgHex;
     const line = paper.lineHex;
 
-    // マーカー付き付箋は上端5pxカラー帯を連動表示、色なし箇所指定付箋は標準枠線
     if (ann.targetType === 'range' && ann.colorId) {
       const hlCol = getHighlightColor(state, ann.colorId);
       card.classList.remove('no-hl-band');
@@ -722,24 +1230,14 @@ export function createCardController({
     }
   }
 
-  // 安全なDOM生成によるパターンB閲覧レンダリング（innerHTML不使用・リンク切れ・横断互換対応）
-  function renderSafeMarkdownText(bodyText) {
-    textView.textContent = '';
-    if (!bodyText || bodyText.trim().length === 0) {
-      const ph = document.createElement('span');
-      ph.className = 'gn-placeholder';
-      ph.textContent = '右下の「編集」ボタンからメモやリンクを入力できます';
-      textView.appendChild(ph);
-      return;
-    }
-
+  function appendLinksAndPlainText(parentEl, textChunk) {
     const tokenRegex = /(\[\[note:([^|\]]+)\|([^\]]+)\]\]|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\))/g;
     let lastIndex = 0;
-    let match = tokenRegex.exec(bodyText);
+    let match = tokenRegex.exec(textChunk);
 
     while (match !== null) {
       if (match.index > lastIndex) {
-        textView.appendChild(document.createTextNode(bodyText.slice(lastIndex, match.index)));
+        parentEl.appendChild(document.createTextNode(textChunk.slice(lastIndex, match.index)));
       }
       if (match[2] && match[3]) {
         const parsed = parseNoteLinkTarget(match[2]);
@@ -770,7 +1268,7 @@ export function createCardController({
           }
           onJumpToAnnotation(parsed.annId);
         });
-        textView.appendChild(a);
+        parentEl.appendChild(a);
       } else if (match[4] && match[5]) {
         const a = document.createElement('a');
         a.className = 'gn-ext-link';
@@ -778,14 +1276,56 @@ export function createCardController({
         a.href = match[5];
         a.target = '_blank';
         a.rel = 'noopener noreferrer';
-        textView.appendChild(a);
+        parentEl.appendChild(a);
       }
       lastIndex = tokenRegex.lastIndex;
-      match = tokenRegex.exec(bodyText);
+      match = tokenRegex.exec(textChunk);
+    }
+
+    if (lastIndex < textChunk.length) {
+      parentEl.appendChild(document.createTextNode(textChunk.slice(lastIndex)));
+    }
+  }
+
+  // 安全なDOM生成による閲覧レンダリング（innerHTML不使用・インライン装飾＆リンク対応）
+  function renderSafeMarkdownText(ann) {
+    const bodyText = (ann && ann.note && ann.note.text && ann.note.text.body) || '';
+    const baseStyle = getNoteTextStyle(ann);
+    textView.style.fontSize = getTextSizePx(baseStyle.fontSize) + 'px';
+    textView.style.fontFamily = getTextFontCss(baseStyle.fontFamily);
+    textView.style.color = baseStyle.color;
+    textView.textContent = '';
+
+    if (!bodyText || bodyText.trim().length === 0) {
+      const ph = document.createElement('span');
+      ph.className = 'gn-placeholder';
+      ph.textContent = '右下の「編集」ボタンからメモやリンクを入力できます';
+      textView.appendChild(ph);
+      return;
+    }
+
+    const styleRegex = /\{style:([a-zA-Z0-9#,=_-]+)\|([^{}]+)\}/g;
+    let lastIndex = 0;
+    let match = styleRegex.exec(bodyText);
+
+    while (match !== null) {
+      if (match.index > lastIndex) {
+        appendLinksAndPlainText(textView, bodyText.slice(lastIndex, match.index));
+      }
+      const attrs = parseInlineStyleAttrs(match[1]);
+      const span = document.createElement('span');
+      if (attrs.c) span.style.color = attrs.c;
+      if (attrs.s) span.style.fontSize = getTextSizePx(attrs.s) + 'px';
+      if (attrs.f) span.style.fontFamily = getTextFontCss(attrs.f);
+      appendLinksAndPlainText(span, match[2]);
+      textView.appendChild(span);
+
+      lastIndex = styleRegex.lastIndex;
+      match = styleRegex.exec(bodyText);
     }
 
     if (lastIndex < bodyText.length) {
-      textView.appendChild(document.createTextNode(bodyText.slice(lastIndex)));
+      appendLinksAndPlainText(textView, bodyText.slice(lastIndex));
     }
   }
 
@@ -870,7 +1410,6 @@ export function createCardController({
   function renderCardMenu(ann) {
     cardMenu.textContent = '';
 
-    // マーカーに紐づく付箋（range かつ colorId あり）のみ「本文色」行と区切り線を表示
     if (ann.targetType === 'range' && ann.colorId) {
       const rowHl = document.createElement('div');
       rowHl.className = 'gn-menu-row';
@@ -900,7 +1439,6 @@ export function createCardController({
       cardMenu.appendChild(divider);
     }
 
-    // 紙色（4色を1行に綺麗に収めるグリッドレイアウト）
     const rowPaper = document.createElement('div');
     rowPaper.className = 'gn-menu-row gn-menu-row-paper';
     const lblP = document.createElement('span');
@@ -929,7 +1467,6 @@ export function createCardController({
     rowPaper.appendChild(paperGrid);
     cardMenu.appendChild(rowPaper);
 
-    // 罫線テンプレート
     const rowTpl = document.createElement('div');
     rowTpl.className = 'gn-menu-row';
     const lblT = document.createElement('span');
@@ -951,7 +1488,6 @@ export function createCardController({
     }
     cardMenu.appendChild(rowTpl);
 
-    // 表示オプション（ヘッダーから移動した「拡大」「固定」トグル）
     const viewDivider = document.createElement('div');
     viewDivider.className = 'gn-menu-divider';
     cardMenu.appendChild(viewDivider);
@@ -995,7 +1531,6 @@ export function createCardController({
     card.classList.toggle('expanded', state.isCardExpanded);
     applyPaperStyle(ann);
 
-    // 重なり切替チップ
     overlapBox.textContent = '';
     const stickyOverlaps = state.overlapIds.filter((oid) => {
       const oAnn = state.pageData.annotations.find((a) => a.id === oid);
@@ -1018,7 +1553,6 @@ export function createCardController({
       }
     }
 
-    // タブ状態＆反対側の中身ドット
     const hasText = noteHasText(ann.note);
     const hasHw = noteHasHandwriting(ann.note);
     segTextBtn.classList.toggle('active', state.activeTab === 'text');
@@ -1029,16 +1563,21 @@ export function createCardController({
     textPane.classList.toggle('active', state.activeTab === 'text');
     hwPane.classList.toggle('active', state.activeTab === 'handwriting');
 
-    // テキスト面（パターンB）
+    // テキスト面
     textToolbar.classList.toggle('open', state.isTextEditing);
     textEdit.classList.toggle('open', state.isTextEditing);
     textView.style.display = state.isTextEditing ? 'none' : 'block';
-    editFab.style.display = state.isTextEditing ? 'none' : 'block';
+    editFab.style.display = 'block';
+    editFab.textContent = state.isTextEditing ? '完了' : '編集';
+    editFab.classList.toggle('done', state.isTextEditing);
+
     if (state.isTextEditing) {
       textEdit.value = ann.note.text.body || '';
+      applyTextareaBaseStyle(ann);
+      renderTextToolbar(ann);
     } else {
       closeInlinePanel();
-      renderSafeMarkdownText(ann.note.text.body || '');
+      renderSafeMarkdownText(ann);
     }
 
     // 手書き面
@@ -1081,6 +1620,7 @@ export function createCardController({
     closeInlinePanel();
     setDeleteBarOpen(false);
     cardMenu.classList.remove('open');
+    syncActiveColorSlotToNote(ann);
 
     if (forcedTab) {
       state.activeTab = forcedTab;
@@ -1094,7 +1634,6 @@ export function createCardController({
       }
     }
 
-    // 初回位置決め
     if (state.cardPos.x === null || state.cardPos.y === null) {
       const isNarrow = window.innerWidth < 768;
       const cardW = isNarrow ? Math.min(340, window.innerWidth - 16) : 340;
@@ -1113,7 +1652,6 @@ export function createCardController({
     const closingAnn = getOpenAnnotation(state);
     await commitTextEditIfNeeded();
 
-    // 箇所指定付箋（block）が空のまま閉じられた場合は自動破棄し、空バッジを残さない
     if (closingAnn && closingAnn.targetType === 'block' && !noteHasContent(closingAnn.note)) {
       state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== closingAnn.id);
       await onSave();
@@ -1126,7 +1664,6 @@ export function createCardController({
     hideCardImmediate();
   }
 
-  // タブ切替（回転なし即時切替 ＋ キーボード解除＆保存確定）
   segTextBtn.addEventListener('click', async () => {
     if (state.activeTab === 'text') return;
     const ann = getOpenAnnotation(state);
@@ -1162,16 +1699,34 @@ export function createCardController({
 
   closeCardBtn.addEventListener('click', () => closeCard());
 
-  // パターンB テキスト編集操作
-  editFab.addEventListener('click', () => {
-    state.isTextEditing = true;
-    renderCard();
-    textEdit.focus();
+  editFab.addEventListener('click', async () => {
+    if (state.isTextEditing) {
+      await commitTextEditIfNeeded();
+      renderCard();
+    } else {
+      state.isTextEditing = true;
+      renderCard();
+      textEdit.focus();
+    }
   });
 
-  doneEditBtn.addEventListener('click', async () => {
-    await commitTextEditIfNeeded();
-    renderCard();
+  fontToggleBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+  fontToggleBtn.addEventListener('click', () => {
+    const ann = getOpenAnnotation(state);
+    if (!ann || !ann.note) return;
+    const curFont = getNoteTextStyle(ann).fontFamily;
+    const idx = TEXT_FONTS.findIndex((f) => f.id === curFont);
+    const nextFont = TEXT_FONTS[(idx + 1) % TEXT_FONTS.length];
+    applyTextStylePatch({ f: nextFont.id });
+  });
+
+  linkToggleBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+  linkToggleBtn.addEventListener('click', () => {
+    if (activePanelMode === 'url' || activePanelMode === 'note') {
+      closeInlinePanel();
+    } else {
+      openInlinePanel('url');
+    }
   });
 
   textEdit.addEventListener('input', () => {
@@ -1186,13 +1741,6 @@ export function createCardController({
       onBadgesDirty();
     }, 500);
   });
-
-  // URL挿入・メモリンクはインラインパネルで処理（pointerdownで選択解除を防止）
-  insertUrlBtn.addEventListener('pointerdown', (e) => e.preventDefault());
-  insertUrlBtn.addEventListener('click', () => openInlinePanel('url'));
-
-  insertNoteBtn.addEventListener('pointerdown', (e) => e.preventDefault());
-  insertNoteBtn.addEventListener('click', () => openInlinePanel('note'));
 
   return {
     openCardForAnnotation,

@@ -1,5 +1,5 @@
 import { getHighlightColor } from './state.js';
-import { noteHasHandwriting } from './utils.js';
+import { noteHasHandwriting, stripInlineStyleSyntax } from './utils.js';
 
 const LIST_FILTERS = [
   { id: 'all', label: 'すべて' },
@@ -43,7 +43,7 @@ function toggleListFilter(currentIds, clickedId) {
 
 export function matchesAnnotationSearch(ann, terms) {
   if (!terms || terms.length === 0) return true;
-  const noteBody = (ann && ann.note && ann.note.text && ann.note.text.body) || '';
+  const noteBody = stripInlineStyleSyntax((ann && ann.note && ann.note.text && ann.note.text.body) || '');
   const anchorExact = (ann && ann.anchor && (ann.anchor.exact || ann.anchor.headText)) || '';
   const headingText = (ann && ann.anchor && ann.anchor.headingText) || '';
   const haystack = normalizeSearchText(noteBody + ' ' + anchorExact + ' ' + headingText);
@@ -304,7 +304,7 @@ export function createListModalController({
       if (ann.note && ann.note.text && ann.note.text.body) {
         const body = document.createElement('div');
         body.className = 'gn-list-item-body';
-        body.textContent = ann.note.text.body;
+        body.textContent = stripInlineStyleSyntax(ann.note.text.body);
         item.appendChild(body);
       }
 

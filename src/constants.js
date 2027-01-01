@@ -21,6 +21,43 @@ export const SKIP_TAGS = new Set([
   'SCRIPT', 'STYLE', 'NOSCRIPT', 'TEXTAREA', 'INPUT', 'SELECT', 'OPTION'
 ]);
 
+export const TEXT_SIZES = [
+  { id: 'sm', label: '小', px: 12 },
+  { id: 'md', label: '中', px: 14 },
+  { id: 'lg', label: '大', px: 18 }
+];
+
+export const TEXT_FONTS = [
+  {
+    id: 'sans',
+    label: 'ゴシック',
+    css: '-apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif'
+  },
+  {
+    id: 'serif',
+    label: '明朝',
+    css: '"Hiragino Mincho ProN", "Yu Mincho", "Noto Serif JP", serif'
+  },
+  {
+    id: 'round',
+    label: '丸ゴシック',
+    css: '"Hiragino Maru Gothic ProN", "Yu Gothic", "Rounded Mplus 1c", sans-serif'
+  },
+  {
+    id: 'mono',
+    label: '等幅',
+    css: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace'
+  }
+];
+
+export const DEFAULT_TEXT_QUICK_COLORS = ['#DC2626', '#2563EB', '#1F2937'];
+
+export const DEFAULT_TEXT_COLOR_PRESETS = [
+  '#1F2937', '#5F6368', '#9AA0A6', '#C6C9CE', '#7B1FA2',
+  '#DC2626', '#F25C54', '#F4978E', '#F29900', '#2563EB',
+  '#0D47A1', '#0B8043', '#7CB342', '#CA8A04', '#795548'
+];
+
 export const DEFAULT_META = {
   schemaVersion: SCHEMA_VERSION,
   updatedAt: new Date().toISOString(),
@@ -29,7 +66,12 @@ export const DEFAULT_META = {
     defaultPaperColorId: 'paper-cream',
     defaultPaperTemplate: 'grid',
     penAutoHighlight: true,
-    overlapPriority: 'shorterFirst'
+    overlapPriority: 'shorterFirst',
+    defaultTextSize: 'md',
+    defaultTextFont: 'sans',
+    defaultTextColor: '#1F2937',
+    textQuickColors: [...DEFAULT_TEXT_QUICK_COLORS],
+    textColorPresets: [...DEFAULT_TEXT_COLOR_PRESETS]
   },
   highlightPalette: [
     { id: 'hl-yellow', label: '黄', hex: '#FFF176', alpha: 0.48, order: 1 },
