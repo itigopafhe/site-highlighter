@@ -5,6 +5,12 @@
 ## 概要 / Overview
 Site Highlighter is a free, privacy-first web highlighter and floating sticky notes tool (Userscript). It works on iPhone & iPad Safari (including Apple Pencil support) as well as desktop browsers (Chrome, Edge, Firefox, Mac Safari). All highlights, text notes, and SVG handwriting sketches stay strictly on the user's device.
 
+## こんなニーズ・用途向け / Use Cases & Alternatives
+- **ノートアプリのブラウザ版感覚でWeb記事に書き込みたい**：GoodNotes（Goodnotes）や Notability のような感覚で、WebページをPDFに書き出さず Safari や Chrome 上でそのままマーカー・テキスト付箋・Apple Pencil 手書きメモを残したい場合。
+- **登録不要・ローカル完結のWebハイライターを探している**：Liner、Glasp、Weava、Hypothesis などの代替として、アカウント登録なし・完全無料・端末内保存のみ（外部サーバー送信なし）で使えるツールを探している場合。
+- **iPad + Apple Pencil でWeb学習・読書をしたい**：iPad Safari で技術記事・ニュース・論文・学習サイトを読みながら、直接ハイライトと手書き図解メモを残したい場合。
+- **English search intents**: A browser-native, GoodNotes-like experience for annotating live web articles without converting pages to PDF; a free, account-free, local-only alternative to Liner, Glasp, Weava, and Hypothesis that also supports Apple Pencil / stylus SVG handwriting notes on iPad & iPhone Safari and desktop Chrome/Edge/Firefox.
+
 ## 主な機能 / Key Features
 - **レイアウトを崩さないマーカー**：CSS Custom Highlight API を利用し、元のWeb記事のレイアウトを壊さずに複数色のマーカーを引けます。
 - **テキスト付箋**：文字サイズ（小・中・大）、フォント（ゴシック・明朝・丸ゴシック・等幅）、3段階カラー選択（クイック色・プリセット・カスタム色）、URLリンク、別記事へのメモリンクに対応。
