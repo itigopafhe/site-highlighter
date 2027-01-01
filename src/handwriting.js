@@ -1,21 +1,146 @@
-import { PEN_ONLY_HINT_COOLDOWN_MS, SVG_NS } from './constants.js';
+import {
+  createChevronSvg,
+  renderColorCustomOverlay,
+  renderColorPresetsOverlay
+} from './color-picker.js';
+import {
+  DEFAULT_PEN_QUICK_COLORS,
+  DEFAULT_TEXT_COLOR_PRESETS,
+  PEN_ONLY_HINT_COOLDOWN_MS,
+  SVG_NS
+} from './constants.js';
 import { getOpenAnnotation } from './state.js';
-import { deepClone, genId } from './utils.js';
+import { saveMeta } from './storage.js';
+import { deepClone, genId, isDarkHexColor, normalizeHexColor } from './utils.js';
 
 // =========================================================
 // SVG手書きパッド（500x500仮想座標・間引き・消しゴム・Undo/Redo）
-// v0.1.1: 指描き初期ON・Apple Pencil自動検知・表記改善・案内トースト
+// 3段階カラーUI（クイック色3枠＋プリセット一覧＋カスタム色）対応
 // =========================================================
 export function createHandwritingController({
   state,
   hwSvg,
   hwToolbar,
+  hwInlinePanel,
   onSave,
   onBadgesDirty,
   onListDirty,
   showToast
 }) {
   let activePathEl = null;
+  let activeColorSlot = 0;
+  let colorPanelMode = null; // null | 'presets' | 'custom'
+
+  function getPenQuickColors() {
+    const arr = state.meta && state.meta.settings && state.meta.settings.penQuickColors;
+    return Array.isArray(arr) && arr.length > 0 ? arr : [...DEFAULT_PEN_QUICK_COLORS];
+  }
+
+  function getPenColorPresets() {
+    const arr = state.meta && state.meta.settings && state.meta.settings.penColorPresets;
+    return Array.isArray(arr) && arr.length > 0 ? arr : [...DEFAULT_TEXT_COLOR_PRESETS];
+  }
+
+  function syncActiveSlotToHwColor() {
+    const quick = getPenQuickColors();
+    const cur = normalizeHexColor(state.hwColor, quick[0]);
+    const idx = quick.findIndex((c) => normalizeHexColor(c) === cur);
+    if (idx >= 0) {
+      activeColorSlot = idx;
+    } else if (activeColorSlot >= quick.length) {
+      activeColorSlot = 0;
+    }
+  }
+
+  function closeColorPanel() {
+    colorPanelMode = null;
+    if (hwInlinePanel) {
+      hwInlinePanel.classList.remove('open');
+      hwInlinePanel.textContent = '';
+    }
+  }
+
+  function openColorPresetsPanel() {
+    if (!hwInlinePanel) return;
+    colorPanelMode = 'presets';
+    const quick = getPenQuickColors();
+    const presets = getPenColorPresets();
+    const activeHex = normalizeHexColor(quick[activeColorSlot], '#1F2937');
+
+    renderColorPresetsOverlay({
+      panelEl: hwInlinePanel,
+      title: 'ペンのカラー',
+      activeHex,
+      presets,
+      onSelect: async (normHex) => {
+        const nextQuick = [...getPenQuickColors()];
+        nextQuick[activeColorSlot] = normHex;
+        state.meta.settings.penQuickColors = nextQuick;
+        state.meta = await saveMeta(state.meta);
+        state.hwTool = 'pen';
+        state.hwColor = normHex;
+        if (state.hwWidth > 8) state.hwWidth = 3;
+        closeColorPanel();
+        renderHwToolbar();
+      },
+      onOpenCustom: () => openColorCustomPanel(),
+      onClose: closeColorPanel
+    });
+  }
+
+  function openColorCustomPanel() {
+    if (!hwInlinePanel) return;
+    colorPanelMode = 'custom';
+    const quick = getPenQuickColors();
+    const initialHex = normalizeHexColor(quick[activeColorSlot], '#1F2937');
+
+    renderColorCustomOverlay({
+      panelEl: hwInlinePanel,
+      initialHex,
+      onPickColor: async (nextHex) => {
+        const nextQuick = [...getPenQuickColors()];
+        nextQuick[activeColorSlot] = nextHex;
+        state.meta.settings.penQuickColors = nextQuick;
+        state.meta = await saveMeta(state.meta);
+        state.hwTool = 'pen';
+        state.hwColor = nextHex;
+        if (state.hwWidth > 8) state.hwWidth = 3;
+        renderHwToolbar();
+      },
+      onAddPreset: async (hex) => {
+        const nextPresets = [...getPenColorPresets()];
+        if (!nextPresets.includes(hex)) {
+          nextPresets.push(hex);
+          state.meta.settings.penColorPresets = nextPresets;
+          state.meta = await saveMeta(state.meta);
+          showToast('ペンのプリセットに追加しました');
+        } else {
+          showToast('すでにプリセットに登録されています');
+        }
+        openColorPresetsPanel();
+      },
+      onDeleteColor: async (hex) => {
+        const currentPresets = [...getPenColorPresets()];
+        const idx = currentPresets.indexOf(hex);
+        if (idx >= 0 && currentPresets.length > 1) {
+          currentPresets.splice(idx, 1);
+          state.meta.settings.penColorPresets = currentPresets;
+          showToast('プリセットから削除しました');
+        }
+        const fallbackHex = DEFAULT_PEN_QUICK_COLORS[activeColorSlot] || '#1F2937';
+        const nextQuick = [...getPenQuickColors()];
+        nextQuick[activeColorSlot] = fallbackHex;
+        state.meta.settings.penQuickColors = nextQuick;
+        state.meta = await saveMeta(state.meta);
+        state.hwTool = 'pen';
+        state.hwColor = fallbackHex;
+        renderHwToolbar();
+        openColorPresetsPanel();
+      },
+      onBack: () => openColorPresetsPanel(),
+      onDone: closeColorPanel
+    });
+  }
 
   function pointsToSvgPath(points) {
     if (!points || points.length < 2) return '';
@@ -157,6 +282,8 @@ export function createHandwritingController({
 
   function renderHwToolbar() {
     hwToolbar.textContent = '';
+    syncActiveSlotToHwColor();
+    const quick = getPenQuickColors();
 
     const leftGrp = document.createElement('div');
     leftGrp.className = 'gn-hw-group';
@@ -168,6 +295,7 @@ export function createHandwritingController({
     ];
     for (const t of tools) {
       const b = document.createElement('button');
+      b.type = 'button';
       b.className = 'gn-hw-btn' + (state.hwTool === t.id ? ' active' : '');
       b.textContent = t.label;
       b.addEventListener('click', () => {
@@ -175,29 +303,69 @@ export function createHandwritingController({
         if (t.id === 'marker') {
           state.hwColor = '#FFEB3B';
           state.hwWidth = 14;
-        } else if (t.id === 'pen' && state.hwColor === '#FFEB3B') {
-          state.hwColor = '#222222';
-          state.hwWidth = 3;
+          closeColorPanel();
+        } else if (t.id === 'pen') {
+          state.hwColor = normalizeHexColor(quick[activeColorSlot], '#1F2937');
+          if (state.hwWidth > 8) state.hwWidth = 3;
+        } else {
+          closeColorPanel();
         }
         renderHwToolbar();
       });
       leftGrp.appendChild(b);
     }
 
-    const swatches = ['#222222', '#DC2626', '#2563EB'];
-    for (const hex of swatches) {
-      const sw = document.createElement('button');
-      sw.className =
-        'gn-hw-swatch' + (state.hwTool === 'pen' && state.hwColor === hex ? ' active' : '');
-      sw.style.backgroundColor = hex;
-      sw.addEventListener('click', () => {
-        state.hwTool = 'pen';
-        state.hwColor = hex;
-        if (state.hwWidth > 8) state.hwWidth = 3;
-        renderHwToolbar();
+    // 3段階カラーUIのクイック色枠（テキストと統一）
+    const colorWrap = document.createElement('div');
+    colorWrap.className = 'gn-tb-colors';
+
+    quick.forEach((hex, idx) => {
+      const norm = normalizeHexColor(hex);
+      const isAct = state.hwTool === 'pen' && idx === activeColorSlot;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gn-tb-color-btn' + (isAct ? ' active' : '');
+      btn.style.backgroundColor = norm;
+      btn.title = isAct ? 'タップしてペンのカラープリセットを開く' : 'ペンの色を変更';
+      if (isAct) {
+        btn.appendChild(createChevronSvg(isDarkHexColor(norm) ? '#FFFFFF' : '#111827', 'right'));
+      }
+      btn.addEventListener('click', () => {
+        if (state.hwTool === 'pen' && idx === activeColorSlot) {
+          if (colorPanelMode === 'presets') {
+            closeColorPanel();
+          } else {
+            openColorPresetsPanel();
+          }
+        } else {
+          activeColorSlot = idx;
+          state.hwTool = 'pen';
+          state.hwColor = norm;
+          if (state.hwWidth > 8) state.hwWidth = 3;
+          closeColorPanel();
+          renderHwToolbar();
+        }
       });
-      leftGrp.appendChild(sw);
-    }
+      colorWrap.appendChild(btn);
+    });
+
+    const addColorBtn = document.createElement('button');
+    addColorBtn.type = 'button';
+    addColorBtn.className = 'gn-tb-add-btn';
+    addColorBtn.textContent = '+';
+    addColorBtn.title = 'カスタムカラーを選ぶ';
+    addColorBtn.addEventListener('click', () => {
+      if (colorPanelMode === 'custom') {
+        closeColorPanel();
+      } else {
+        state.hwTool = 'pen';
+        openColorCustomPanel();
+        renderHwToolbar();
+      }
+    });
+    colorWrap.appendChild(addColorBtn);
+
+    leftGrp.appendChild(colorWrap);
     hwToolbar.appendChild(leftGrp);
 
     const rightGrp = document.createElement('div');
@@ -210,6 +378,7 @@ export function createHandwritingController({
     ];
     for (const item of widths) {
       const b = document.createElement('button');
+      b.type = 'button';
       b.className =
         'gn-hw-btn' + (state.hwTool === 'pen' && state.hwWidth === item.w ? ' active' : '');
       b.textContent = item.label;
@@ -222,18 +391,21 @@ export function createHandwritingController({
     }
 
     const undoBtn = document.createElement('button');
+    undoBtn.type = 'button';
     undoBtn.className = 'gn-hw-btn';
     undoBtn.textContent = '戻す';
     undoBtn.addEventListener('click', () => hwUndo());
     rightGrp.appendChild(undoBtn);
 
     const redoBtn = document.createElement('button');
+    redoBtn.type = 'button';
     redoBtn.className = 'gn-hw-btn';
     redoBtn.textContent = '進む';
     redoBtn.addEventListener('click', () => hwRedo());
     rightGrp.appendChild(redoBtn);
 
     const fingerBtn = document.createElement('button');
+    fingerBtn.type = 'button';
     fingerBtn.className = 'gn-hw-btn' + (state.hwFingerDraw ? ' active' : '');
     fingerBtn.textContent = state.hwFingerDraw ? '指描き：可' : 'ペン専用';
     fingerBtn.addEventListener('click', () => {
@@ -261,14 +433,12 @@ export function createHandwritingController({
     const ann = getOpenAnnotation(state);
     if (!ann) return;
 
-    // Apple Pencil（pen）を検知したら自動で「ペン専用」へ切り替え
     if (e.pointerType === 'pen' && state.hwFingerDraw) {
       state.hwFingerDraw = false;
       renderHwToolbar();
       showToast('Apple Pencilを検知：ペン専用に切り替えました');
     }
 
-    // ペン専用状態で指タッチされた場合は案内トーストを表示して描画をスキップ
     if (e.pointerType === 'touch' && !state.hwFingerDraw) {
       const now = Date.now();
       if (now - state.hwLastPenOnlyHintAt >= PEN_ONLY_HINT_COOLDOWN_MS) {
@@ -322,7 +492,6 @@ export function createHandwritingController({
     const pts = state.hwActiveStroke.points;
     const lx = pts[pts.length - 2];
     const ly = pts[pts.length - 1];
-    // 座標の間引き（仮想距離3未満は記録しない）
     if (Math.hypot(pt.x - lx, pt.y - ly) < 3) return;
     pts.push(pt.x, pt.y);
     activePathEl.setAttribute('d', pointsToSvgPath(pts));
@@ -352,6 +521,7 @@ export function createHandwritingController({
 
   return {
     renderHwToolbar,
-    renderHwStrokes
+    renderHwStrokes,
+    closeColorPanel
   };
 }

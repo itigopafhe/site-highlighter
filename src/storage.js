@@ -1,6 +1,7 @@
 import {
   DEFAULT_META,
   DEFAULT_TEXT_COLOR_PRESETS,
+  DEFAULT_PEN_QUICK_COLORS,
   DEFAULT_TEXT_QUICK_COLORS,
   JUMP_KEY,
   META_KEY,
@@ -25,6 +26,12 @@ function sanitizeTextSettings(settings) {
   const presets = Array.isArray(src.textColorPresets)
     ? src.textColorPresets.filter(isValidHexColor).map((c) => normalizeHexColor(c))
     : [];
+  const penQuick = Array.isArray(src.penQuickColors)
+    ? src.penQuickColors.filter(isValidHexColor).map((c) => normalizeHexColor(c))
+    : [];
+  const penPresets = Array.isArray(src.penColorPresets)
+    ? src.penColorPresets.filter(isValidHexColor).map((c) => normalizeHexColor(c))
+    : [];
   return {
     ...DEFAULT_META.settings,
     ...src,
@@ -36,7 +43,9 @@ function sanitizeTextSettings(settings) {
       : DEFAULT_META.settings.defaultTextFont,
     defaultTextColor: normalizeHexColor(src.defaultTextColor, DEFAULT_META.settings.defaultTextColor),
     textQuickColors: quick.length >= 1 ? quick.slice(0, 6) : [...DEFAULT_TEXT_QUICK_COLORS],
-    textColorPresets: presets.length >= 1 ? presets : [...DEFAULT_TEXT_COLOR_PRESETS]
+    textColorPresets: presets.length >= 1 ? presets : [...DEFAULT_TEXT_COLOR_PRESETS],
+    penQuickColors: penQuick.length >= 1 ? penQuick.slice(0, 6) : [...DEFAULT_PEN_QUICK_COLORS],
+    penColorPresets: penPresets.length >= 1 ? penPresets : [...DEFAULT_TEXT_COLOR_PRESETS]
   };
 }
 

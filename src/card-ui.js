@@ -6,6 +6,11 @@ import {
   TEXT_FONTS,
   TEXT_SIZES
 } from './constants.js';
+import {
+  createChevronSvg,
+  renderColorCustomOverlay,
+  renderColorPresetsOverlay
+} from './color-picker.js';
 import { createHandwritingController } from './handwriting.js';
 import { getHighlightColor, getOpenAnnotation, getPaperColor } from './state.js';
 import { loadPageDataByHash, saveMeta } from './storage.js';
@@ -31,23 +36,7 @@ const LINK_PICKER_FILTERS = [
   { id: 'handwriting', label: '手書き' }
 ];
 
-const MATRIX_HUES = [null, 0, 22, 42, 60, 105, 145, 185, 212, 240, 275, 320];
-const MATRIX_LIGHTS = [18, 30, 42, 52, 62, 74, 85];
 
-function hslToHex(h, s, l) {
-  const sn = s / 100;
-  const ln = l / 100;
-  const k = (n) => (n + h / 30) % 12;
-  const a = sn * Math.min(ln, 1 - ln);
-  const f = (n) => ln - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
-  return (
-    '#' +
-    [f(0), f(8), f(4)]
-      .map((x) => Math.round(x * 255).toString(16).padStart(2, '0'))
-      .join('')
-      .toUpperCase()
-  );
-}
 
 function createLinkIconSvg() {
   const svg = document.createElementNS(SVG_NS, 'svg');
@@ -69,22 +58,7 @@ function createLinkIconSvg() {
   return svg;
 }
 
-function createChevronSvg(color, dir = 'right') {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 10 10');
-  svg.setAttribute('width', '10');
-  svg.setAttribute('height', '10');
-  svg.setAttribute('fill', 'none');
-  svg.setAttribute('stroke', color);
-  svg.setAttribute('stroke-width', '1.8');
-  svg.setAttribute('stroke-linecap', 'round');
-  svg.setAttribute('stroke-linejoin', 'round');
 
-  const p = document.createElementNS(SVG_NS, 'path');
-  p.setAttribute('d', dir === 'left' ? 'M6.5 2 L3.5 5 L6.5 8' : 'M3.5 2 L6.5 5 L3.5 8');
-  svg.appendChild(p);
-  return svg;
-}
 
 // [[note:annId|表示名]] および [[note:urlHash/annId|表示名]] を分解
 export function parseNoteLinkTarget(rawTarget) {
@@ -272,7 +246,7 @@ export function createCardController({
 
   // --- 手書き面（500x500 SVGパッド） ---
   const hwPane = document.createElement('div');
-  hwPane.className = 'gn-pane';
+  hwPane.className = 'gn-pane gn-pane-overlay';
   paperBody.appendChild(hwPane);
 
   const svgWrap = document.createElement('div');
@@ -288,10 +262,15 @@ export function createCardController({
   hwToolbar.className = 'gn-hw-toolbar';
   hwPane.appendChild(hwToolbar);
 
+  const hwInlinePanel = document.createElement('div');
+  hwInlinePanel.className = 'gn-inline-panel';
+  hwPane.appendChild(hwInlinePanel);
+
   const hwController = createHandwritingController({
     state,
     hwSvg,
     hwToolbar,
+    hwInlinePanel,
     onSave,
     onBadgesDirty,
     onListDirty,
@@ -929,213 +908,80 @@ export function createCardController({
 
   // --- ステップ2：カラープリセット一覧パネル ---
   function renderColorPresetsPanel() {
-    inlinePanel.textContent = '';
     const quick = getQuickColors();
     const presets = getColorPresets();
     const activeHex = normalizeHexColor(quick[activeColorSlot], '#1F2937');
-
-    const head = document.createElement('div');
-    head.className = 'gn-color-head';
-    const closeBtn = document.createElement('button');
-    closeBtn.type = 'button';
-    closeBtn.className = 'gn-color-nav-btn';
-    closeBtn.textContent = '×';
-    closeBtn.setAttribute('aria-label', '閉じる');
-    closeBtn.addEventListener('click', closeInlinePanel);
-
-    const title = document.createElement('span');
-    title.textContent = '文字のカラー';
-    const spacer = document.createElement('div');
-    spacer.style.width = '26px';
-    head.append(closeBtn, title, spacer);
-    inlinePanel.appendChild(head);
-
-    const body = document.createElement('div');
-    body.className = 'gn-panel-body';
-
-    const grid = document.createElement('div');
-    grid.className = 'gn-preset-grid';
-
-    presets.forEach((hex) => {
-      const norm = normalizeHexColor(hex);
-      const dot = document.createElement('button');
-      dot.type = 'button';
-      dot.className = 'gn-preset-dot' + (norm === activeHex ? ' active' : '');
-      dot.style.backgroundColor = norm;
-      dot.title = norm;
-      dot.addEventListener('click', async () => {
+    renderColorPresetsOverlay({
+      panelEl: inlinePanel,
+      title: '文字のカラー',
+      activeHex,
+      presets,
+      onSelect: async (norm) => {
         const nextQuick = [...getQuickColors()];
         nextQuick[activeColorSlot] = norm;
         state.meta.settings.textQuickColors = nextQuick;
         state.meta = await saveMeta(state.meta);
         await applyTextStylePatch({ c: norm }, true);
         closeInlinePanel();
-      });
-      grid.appendChild(dot);
+      },
+      onOpenCustom: () => {
+        activePanelMode = 'color-custom';
+        renderColorCustomPanel();
+      },
+      onClose: closeInlinePanel
     });
-
-    const addBtn = document.createElement('button');
-    addBtn.type = 'button';
-    addBtn.className = 'gn-preset-add';
-    addBtn.textContent = '+';
-    addBtn.title = 'カスタムカラーを作成';
-    addBtn.addEventListener('click', () => {
-      activePanelMode = 'color-custom';
-      renderColorCustomPanel();
-    });
-    grid.appendChild(addBtn);
-
-    body.appendChild(grid);
-    inlinePanel.appendChild(body);
-    inlinePanel.classList.add('open');
   }
 
   // --- ステップ3：カスタムカラー（2Dグリッド・HEX・カラーホイール） ---
   function renderColorCustomPanel() {
-    inlinePanel.textContent = '';
     const quick = getQuickColors();
-    let workingHex = normalizeHexColor(quick[activeColorSlot], '#1F2937');
-
-    const head = document.createElement('div');
-    head.className = 'gn-color-head';
-    const backBtn = document.createElement('button');
-    backBtn.type = 'button';
-    backBtn.className = 'gn-color-nav-btn';
-    backBtn.setAttribute('aria-label', 'プリセット一覧に戻る');
-    backBtn.appendChild(createChevronSvg('#1f2937', 'left'));
-    backBtn.addEventListener('click', () => {
-      activePanelMode = 'color-presets';
-      renderColorPresetsPanel();
-    });
-
-    const title = document.createElement('span');
-    title.textContent = 'カスタムカラー';
-
-    const doneBtn = document.createElement('button');
-    doneBtn.type = 'button';
-    doneBtn.className = 'gn-chip-btn active';
-    doneBtn.textContent = '完了';
-    doneBtn.addEventListener('click', closeInlinePanel);
-
-    head.append(backBtn, title, doneBtn);
-    inlinePanel.appendChild(head);
-
-    const body = document.createElement('div');
-    body.className = 'gn-panel-body';
-
-    const matrix = document.createElement('div');
-    matrix.className = 'gn-matrix-grid';
-
-    const controls = document.createElement('div');
-    controls.className = 'gn-custom-row';
-
-    const addPresetBtn = document.createElement('button');
-    addPresetBtn.type = 'button';
-    addPresetBtn.className = 'gn-chip-btn';
-    addPresetBtn.textContent = '＋ プリセットに追加';
-
-    const hexPill = document.createElement('div');
-    hexPill.className = 'gn-hex-pill';
-    const hexLbl = document.createElement('span');
-    hexLbl.textContent = 'HEX';
-    const hexInput = document.createElement('input');
-    hexInput.type = 'text';
-    hexInput.className = 'gn-hex-input';
-    hexInput.maxLength = 6;
-    hexInput.value = workingHex.slice(1);
-    hexPill.append(hexLbl, hexInput);
-
-    const wheel = document.createElement('input');
-    wheel.type = 'color';
-    wheel.className = 'gn-wheel-input';
-    wheel.value = workingHex;
-    wheel.title = 'カラーホイールで選択';
-
-    async function commitCustomColor(nextHex) {
-      workingHex = normalizeHexColor(nextHex, workingHex);
-      hexInput.value = workingHex.slice(1);
-      wheel.value = workingHex;
-      matrix.querySelectorAll('.gn-matrix-cell').forEach((c) => {
-        c.classList.toggle('picked', c.dataset.hex === workingHex);
-      });
-      const nextQuick = [...getQuickColors()];
-      nextQuick[activeColorSlot] = workingHex;
-      state.meta.settings.textQuickColors = nextQuick;
-      state.meta = await saveMeta(state.meta);
-      await applyTextStylePatch({ c: workingHex }, true);
-    }
-
-    MATRIX_LIGHTS.forEach((light) => {
-      MATRIX_HUES.forEach((hue) => {
-        const hex =
-          hue === null
-            ? hslToHex(0, 0, Math.round((light - 18) * 1.45))
-            : hslToHex(hue, 82, light);
-        const cell = document.createElement('button');
-        cell.type = 'button';
-        cell.className = 'gn-matrix-cell' + (hex === workingHex ? ' picked' : '');
-        cell.dataset.hex = hex;
-        cell.style.backgroundColor = hex;
-        cell.setAttribute('aria-label', hex);
-        cell.addEventListener('click', () => commitCustomColor(hex));
-        matrix.appendChild(cell);
-      });
-    });
-
-    addPresetBtn.addEventListener('click', async () => {
-      const nextPresets = [...getColorPresets()];
-      if (!nextPresets.includes(workingHex)) {
-        nextPresets.push(workingHex);
-        state.meta.settings.textColorPresets = nextPresets;
+    const initialHex = normalizeHexColor(quick[activeColorSlot], '#1F2937');
+    renderColorCustomOverlay({
+      panelEl: inlinePanel,
+      initialHex,
+      onPickColor: async (nextHex) => {
+        const nextQuick = [...getQuickColors()];
+        nextQuick[activeColorSlot] = nextHex;
+        state.meta.settings.textQuickColors = nextQuick;
         state.meta = await saveMeta(state.meta);
-        showToast('プリセットに追加しました');
-      } else {
-        showToast('すでにプリセットに登録されています');
-      }
-      activePanelMode = 'color-presets';
-      renderColorPresetsPanel();
+        await applyTextStylePatch({ c: nextHex }, true);
+      },
+      onAddPreset: async (hex) => {
+        const nextPresets = [...getColorPresets()];
+        if (!nextPresets.includes(hex)) {
+          nextPresets.push(hex);
+          state.meta.settings.textColorPresets = nextPresets;
+          state.meta = await saveMeta(state.meta);
+          showToast('プリセットに追加しました');
+        } else {
+          showToast('すでにプリセットに登録されています');
+        }
+        activePanelMode = 'color-presets';
+        renderColorPresetsPanel();
+      },
+      onDeleteColor: async (hex) => {
+        const currentPresets = [...getColorPresets()];
+        const idx = currentPresets.indexOf(hex);
+        if (idx >= 0 && currentPresets.length > 1) {
+          currentPresets.splice(idx, 1);
+          state.meta.settings.textColorPresets = currentPresets;
+          showToast('プリセットから削除しました');
+        }
+        const fallbackHex = DEFAULT_TEXT_QUICK_COLORS[activeColorSlot] || '#1F2937';
+        const nextQuick = [...getQuickColors()];
+        nextQuick[activeColorSlot] = fallbackHex;
+        state.meta.settings.textQuickColors = nextQuick;
+        state.meta = await saveMeta(state.meta);
+        await applyTextStylePatch({ c: fallbackHex }, true);
+        activePanelMode = 'color-presets';
+        renderColorPresetsPanel();
+      },
+      onBack: () => {
+        activePanelMode = 'color-presets';
+        renderColorPresetsPanel();
+      },
+      onDone: closeInlinePanel
     });
-
-    hexInput.addEventListener('change', () => {
-      const clean = hexInput.value.trim().replace(/^#/, '');
-      if (/^[0-9a-fA-F]{6}$/.test(clean)) {
-        commitCustomColor('#' + clean);
-      } else {
-        hexInput.value = workingHex.slice(1);
-      }
-    });
-
-    wheel.addEventListener('input', () => {
-      commitCustomColor(wheel.value);
-    });
-
-    controls.append(addPresetBtn, hexPill, wheel);
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'gn-color-delete-btn';
-    delBtn.textContent = 'カラーを削除';
-    delBtn.addEventListener('click', async () => {
-      const currentPresets = [...getColorPresets()];
-      const idx = currentPresets.indexOf(workingHex);
-      if (idx >= 0 && currentPresets.length > 1) {
-        currentPresets.splice(idx, 1);
-        state.meta.settings.textColorPresets = currentPresets;
-        showToast('プリセットから削除しました');
-      }
-      const fallbackHex = DEFAULT_TEXT_QUICK_COLORS[activeColorSlot] || '#1F2937';
-      const nextQuick = [...getQuickColors()];
-      nextQuick[activeColorSlot] = fallbackHex;
-      state.meta.settings.textQuickColors = nextQuick;
-      state.meta = await saveMeta(state.meta);
-      await applyTextStylePatch({ c: fallbackHex }, true);
-      activePanelMode = 'color-presets';
-      renderColorPresetsPanel();
-    });
-
-    body.append(matrix, controls, delBtn);
-    inlinePanel.appendChild(body);
-    inlinePanel.classList.add('open');
   }
 
   function openInlinePanel(mode) {
@@ -1183,6 +1029,7 @@ export function createCardController({
 
   function hideCardImmediate() {
     closeInlinePanel();
+    hwController.closeColorPanel();
     isDeleteBarOpen = false;
     deleteHeaderBtn.classList.remove('active');
     deleteBar.classList.remove('open');
@@ -1618,6 +1465,7 @@ export function createCardController({
     state.hwUndoStack = [];
     state.hwRedoStack = [];
     closeInlinePanel();
+    hwController.closeColorPanel();
     setDeleteBarOpen(false);
     cardMenu.classList.remove('open');
     syncActiveColorSlotToNote(ann);
@@ -1666,6 +1514,7 @@ export function createCardController({
 
   segTextBtn.addEventListener('click', async () => {
     if (state.activeTab === 'text') return;
+    hwController.closeColorPanel();
     const ann = getOpenAnnotation(state);
     state.activeTab = 'text';
     if (ann && ann.note) {

@@ -33,7 +33,13 @@
       defaultTextFont: 'sans',
       defaultTextColor: '#1F2937',
       textQuickColors: ['#DC2626', '#2563EB', '#1F2937'],
+      penQuickColors: ['#1F2937', '#DC2626', '#2563EB'],
       textColorPresets: [
+        '#1F2937', '#5F6368', '#9AA0A6', '#C6C9CE', '#7B1FA2',
+        '#DC2626', '#F25C54', '#F4978E', '#F29900', '#2563EB',
+        '#0D47A1', '#0B8043', '#7CB342', '#CA8A04', '#795548'
+      ],
+      penColorPresets: [
         '#1F2937', '#5F6368', '#9AA0A6', '#C6C9CE', '#7B1FA2',
         '#DC2626', '#F25C54', '#F4978E', '#F29900', '#2563EB',
         '#0D47A1', '#0B8043', '#7CB342', '#CA8A04', '#795548'

@@ -15,6 +15,7 @@ const MODULE_ORDER = [
   'styles.js',
   'anchor.js',
   'highlight.js',
+  'color-picker.js',
   'handwriting.js',
   'popover.js',
   'card-ui.js',

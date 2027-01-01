@@ -156,3 +156,4 @@
 - **初期設定（`meta.settings`）**: `defaultTextSize`（`sm` / `md` / `lg`）、`defaultTextFont`（`sans` / `serif` / `round` / `mono`）、`defaultTextColor`（`#RRGGBB`）、`textQuickColors`（クイックバー3色）、`textColorPresets`（プリセット一覧）。
 - **付箋単位（`note.text`）**: `fontSize` / `fontFamily` / `color` を保持し、未選択時の装飾操作で付箋全体に反映。
 - **選択範囲の部分装飾**: テキスト選択中にサイズ・フォント・色を変更すると `{style:c=#RRGGBB,s=sm|md|lg,f=sans|serif|round|mono|テキスト}` 記法で保存され、閲覧時および一覧・整理ページで安全な DOM API（`innerHTML` 不使用）により描画される。
+- **手書きペンカラー（`meta.settings`）**: `penQuickColors`（クイック3色）および `penColorPresets`（プリセット一覧）をテキストと同じ3段階カラーUIで共通管理。

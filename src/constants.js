@@ -51,6 +51,7 @@ export const TEXT_FONTS = [
 ];
 
 export const DEFAULT_TEXT_QUICK_COLORS = ['#DC2626', '#2563EB', '#1F2937'];
+export const DEFAULT_PEN_QUICK_COLORS = ['#1F2937', '#DC2626', '#2563EB'];
 
 export const DEFAULT_TEXT_COLOR_PRESETS = [
   '#1F2937', '#5F6368', '#9AA0A6', '#C6C9CE', '#7B1FA2',
@@ -71,7 +72,9 @@ export const DEFAULT_META = {
     defaultTextFont: 'sans',
     defaultTextColor: '#1F2937',
     textQuickColors: [...DEFAULT_TEXT_QUICK_COLORS],
-    textColorPresets: [...DEFAULT_TEXT_COLOR_PRESETS]
+    textColorPresets: [...DEFAULT_TEXT_COLOR_PRESETS],
+    penQuickColors: [...DEFAULT_PEN_QUICK_COLORS],
+    penColorPresets: [...DEFAULT_TEXT_COLOR_PRESETS]
   },
   highlightPalette: [
     { id: 'hl-yellow', label: '黄', hex: '#FFF176', alpha: 0.48, order: 1 },
