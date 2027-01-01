@@ -109,6 +109,36 @@ export const UI_STYLES = `
   .gn-bottom-bar.open {
     display: flex;
   }
+  .gn-bottom-bar.dragging {
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.44), 0 4px 12px rgba(0, 0, 0, 0.24);
+  }
+  .gn-bar-grip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 30px;
+    padding: 0;
+    margin-left: -2px;
+    border: none;
+    background: transparent;
+    color: rgba(255, 255, 255, 0.42);
+    border-radius: 999px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    flex-shrink: 0;
+    transition: color 0.14s ease, background 0.14s ease;
+  }
+  .gn-bar-grip:hover {
+    color: rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.09);
+  }
+  .gn-bar-grip:active {
+    cursor: grabbing;
+    color: #ffffff;
+  }
   .gn-bar-group {
     display: inline-flex;
     align-items: center;

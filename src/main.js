@@ -84,10 +84,41 @@ function bootstrap() {
     }
 
     toastEl.classList.add('show');
+    positionToast();
     clearTimeout(toastTimer);
     toastTimer = setTimeout(() => {
       toastEl.classList.remove('show', 'has-action');
     }, hasAction ? 4500 : 2200);
+  }
+
+  function positionToast() {
+    if (!toastEl.classList.contains('show')) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const tRect = toastEl.getBoundingClientRect();
+    const tw = tRect.width || 200;
+    const th = tRect.height || 34;
+
+    if (typeof bottomBar !== 'undefined' && state.isBarOpen) {
+      const bRect = bottomBar.getBoundingClientRect();
+      if (bRect.width > 0 && bRect.height > 0) {
+        const rawLeft = bRect.left + bRect.width / 2 - tw / 2;
+        const left = Math.round(Math.max(10, Math.min(vw - tw - 10, rawLeft)));
+        const barInLowerHalf = bRect.top + bRect.height / 2 > vh / 2;
+        const top = barInLowerHalf
+          ? Math.round(Math.max(10, bRect.top - th - 10))
+          : Math.round(Math.min(vh - th - 10, bRect.bottom + 10));
+        toastEl.style.left = left + 'px';
+        toastEl.style.top = top + 'px';
+        toastEl.style.bottom = 'auto';
+        toastEl.style.transform = 'none';
+        return;
+      }
+    }
+    toastEl.style.left = '50%';
+    toastEl.style.top = 'auto';
+    toastEl.style.bottom = '24px';
+    toastEl.style.transform = 'translateX(-50%)';
   }
 
   // マーカー追加・削除の取り消しスタック（最大20件、ページ内セッション限定）
@@ -293,6 +324,14 @@ function bootstrap() {
       close: [
         'M18 6 6 18',
         'M6 6 18 18'
+      ],
+      grip: [
+        'M9 5h.01',
+        'M9 12h.01',
+        'M9 19h.01',
+        'M15 5h.01',
+        'M15 12h.01',
+        'M15 19h.01'
       ]
     }[type] || [];
     for (const d of paths) {
@@ -313,11 +352,49 @@ function bootstrap() {
     fab.classList.toggle('open', state.isBarOpen);
     fab.setAttribute('aria-label', state.isBarOpen ? 'ツールバーを閉じる' : 'Site Highlighter を開く');
   }
+  const BAR_POS_KEY = 'gn_v2_bar_pos';
+  let savedBarPos = null;
+  let lastGripTapAt = 0;
+
+  function applySavedBarPosition() {
+    if (!state.isBarOpen) return;
+    if (!savedBarPos || typeof savedBarPos.xRatio !== 'number' || typeof savedBarPos.yRatio !== 'number') {
+      bottomBar.style.left = '';
+      bottomBar.style.top = '';
+      bottomBar.style.bottom = '';
+      bottomBar.style.transform = '';
+      return;
+    }
+    const rect = bottomBar.getBoundingClientRect();
+    const bw = rect.width || 360;
+    const bh = rect.height || 44;
+    const margin = 8;
+    const availW = Math.max(0, window.innerWidth - bw - margin * 2);
+    const availH = Math.max(0, window.innerHeight - bh - margin * 2);
+    const left = Math.round(margin + Math.max(0, Math.min(1, savedBarPos.xRatio)) * availW);
+    const top = Math.round(margin + Math.max(0, Math.min(1, savedBarPos.yRatio)) * availH);
+    bottomBar.style.left = left + 'px';
+    bottomBar.style.top = top + 'px';
+    bottomBar.style.bottom = 'auto';
+    bottomBar.style.transform = 'none';
+  }
+
   function setBarOpen(open) {
     state.isBarOpen = !!open;
     bottomBar.classList.toggle('open', state.isBarOpen);
+    if (state.isBarOpen) {
+      applySavedBarPosition();
+    }
     updateFabAppearance();
+    positionToast();
   }
+
+  window.addEventListener('resize', () => {
+    if (state.isBarOpen) {
+      applySavedBarPosition();
+    }
+    positionToast();
+  });
   updateFabAppearance();
   shadow.appendChild(fab);
 
@@ -407,6 +484,88 @@ function bootstrap() {
 
   function renderBottomBar() {
     bottomBar.textContent = '';
+
+    // --- ドラッグハンドル（自由に位置移動・ダブルタップでリセット） ---
+    const gripBtn = document.createElement('button');
+    gripBtn.type = 'button';
+    gripBtn.className = 'gn-bar-grip';
+    gripBtn.title = 'ドラッグで位置を移動（ダブルタップで中央下へ戻す）';
+    gripBtn.setAttribute('aria-label', 'ツールバーの位置を移動');
+    gripBtn.appendChild(createBarIcon('grip', 15));
+
+    let barDragStartX = 0;
+    let barDragStartY = 0;
+    let barStartLeft = 0;
+    let barStartTop = 0;
+    let barMoved = false;
+
+    gripBtn.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      gripBtn.setPointerCapture(e.pointerId);
+      const rect = bottomBar.getBoundingClientRect();
+      barDragStartX = e.clientX;
+      barDragStartY = e.clientY;
+      barStartLeft = rect.left;
+      barStartTop = rect.top;
+      barMoved = false;
+      bottomBar.classList.add('dragging');
+    });
+    gripBtn.addEventListener('pointermove', (e) => {
+      if (!gripBtn.hasPointerCapture(e.pointerId)) return;
+      const dx = e.clientX - barDragStartX;
+      const dy = e.clientY - barDragStartY;
+      if (!barMoved && Math.hypot(dx, dy) > 4) {
+        barMoved = true;
+      }
+      if (barMoved) {
+        const rect = bottomBar.getBoundingClientRect();
+        const margin = 8;
+        const maxLeft = Math.max(margin, window.innerWidth - rect.width - margin);
+        const maxTop = Math.max(margin, window.innerHeight - rect.height - margin);
+        const nextLeft = Math.round(Math.max(margin, Math.min(maxLeft, barStartLeft + dx)));
+        const nextTop = Math.round(Math.max(margin, Math.min(maxTop, barStartTop + dy)));
+        bottomBar.style.left = nextLeft + 'px';
+        bottomBar.style.top = nextTop + 'px';
+        bottomBar.style.bottom = 'auto';
+        bottomBar.style.transform = 'none';
+        positionToast();
+      }
+    });
+    gripBtn.addEventListener('pointerup', async (e) => {
+      if (gripBtn.hasPointerCapture(e.pointerId)) {
+        gripBtn.releasePointerCapture(e.pointerId);
+      }
+      bottomBar.classList.remove('dragging');
+      if (barMoved) {
+        const rect = bottomBar.getBoundingClientRect();
+        const margin = 8;
+        const availW = Math.max(1, window.innerWidth - rect.width - margin * 2);
+        const availH = Math.max(1, window.innerHeight - rect.height - margin * 2);
+        savedBarPos = {
+          xRatio: Math.max(0, Math.min(1, (rect.left - margin) / availW)),
+          yRatio: Math.max(0, Math.min(1, (rect.top - margin) / availH))
+        };
+        await storageSet(BAR_POS_KEY, savedBarPos);
+        positionToast();
+      } else {
+        const now = Date.now();
+        if (now - lastGripTapAt < 350) {
+          lastGripTapAt = 0;
+          savedBarPos = null;
+          await storageSet(BAR_POS_KEY, null);
+          applySavedBarPosition();
+          showToast('バーの位置を中央下へ戻しました');
+        } else {
+          lastGripTapAt = now;
+        }
+      }
+    });
+    gripBtn.addEventListener('pointercancel', () => {
+      bottomBar.classList.remove('dragging');
+    });
+
+    bottomBar.appendChild(gripBtn);
 
     // --- グループ1：マーカー色 ---
     const colorGroup = document.createElement('div');
@@ -1004,6 +1163,7 @@ function bootstrap() {
   // 初期化
   async function init() {
     state.meta = await loadMeta();
+    savedBarPos = await storageGet(BAR_POS_KEY, null);
     state.activeColorId = state.meta.settings.defaultHighlightColorId || 'hl-yellow';
     state.pageData = await loadPageData(state.currentUrlHash, state.currentNormUrl);
 
