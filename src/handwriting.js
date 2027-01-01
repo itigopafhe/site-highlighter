@@ -408,7 +408,7 @@ export function createHandwritingController({
       btn.type = 'button';
       btn.className = 'gn-tb-color-btn' + (isAct ? ' active' : '');
       btn.style.backgroundColor = norm;
-      btn.title = isAct ? 'タップしてペンのカラープリセットを開く' : 'ペンの色を変更';
+      btn.title = isAct ? 'クリック／タップしてペンのカラープリセットを開く' : 'ペンの色を変更';
       if (isAct) {
         btn.appendChild(createChevronSvg(isDarkHexColor(norm) ? '#FFFFFF' : '#111827', 'right'));
       }
@@ -592,6 +592,8 @@ export function createHandwritingController({
   return {
     renderHwToolbar,
     renderHwStrokes,
-    closeColorPanel
+    closeColorPanel,
+    hwUndo,
+    hwRedo
   };
 }

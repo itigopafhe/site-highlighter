@@ -370,6 +370,47 @@
     .mock-hw-dot.active {
       box-shadow: 0 0 0 2px #fff, 0 0 0 3.2px #1F2937;
     }
+    .setup-tabs {
+      display: inline-flex;
+      gap: 6px;
+      background: #F3F4F6;
+      padding: 4px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    .setup-tab {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 13.5px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 7px;
+      cursor: pointer;
+    }
+    .setup-tab.active {
+      background: #FFFFFF;
+      color: var(--accent);
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+    }
+    .setup-panel {
+      display: none;
+    }
+    .setup-panel.active {
+      display: block;
+    }
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      background: #F3F4F6;
+      border: 1px solid #D1D5DB;
+      border-radius: 5px;
+      color: #1F2937;
+    }
     .steps {
       margin: 0;
       padding-left: 20px;
@@ -443,16 +484,16 @@
 
   <div class="container">
     <section class="panel">
-      <span class="hero-tag">iPhone / iPad Safari 対応・無料</span>
+      <span class="hero-tag">iPhone・iPad・PC（Chrome / Edge / Firefox / Safari）対応・無料</span>
       <h1>Web記事に、マーカーと付箋を。</h1>
       <p class="lead">
         読んでいるページの大事な文にマーカーを引き、気になった段落にテキストや付箋を貼り、メモができます。メモは端末の中だけに保存され、あとから検索して見返せます。
       </p>
-      <p class="hero-note" style="margin-bottom:0;">※初回だけ、Safari拡張機能の設定が必要です</p>
+      <p class="hero-note" style="margin-bottom:0;">※初回だけ、ブラウザ拡張機能の設定が必要です</p>
     </section>
 
     <div class="news-bar">
-      <span><strong>最新のお知らせ (v0.2.1)：</strong>文字サイズ・フォント・色の変更、手書きバーのアイコン化、付箋の自由リサイズ、自動更新に対応しました。</span>
+      <span><strong>最新のお知らせ (v0.2.2)：</strong>PCブラウザ対応（マウス選択の即マーク・ショートカットキー・PC向け導入手順）を追加しました。</span>
       <a href="./updates.html" style="font-weight:700;white-space:nowrap;">詳しく見る・更新方法 →</a>
     </div>
 
@@ -534,32 +575,45 @@
     </section>
 
     <section id="setup" class="panel">
-      <h2>はじめ方（iPhone / iPad Safari）</h2>
-      <ol class="steps">
-        <li>App Store で Safari 拡張機能 <strong>「Userscripts」</strong> をインストールします。</li>
-        <li><strong>「Userscripts」アプリ</strong>を開き、<strong>「Set Userscripts Directory」</strong> をタップして、スクリプトを置くフォルダを1つ決めます（iCloud Drive や「このiPhone内」に <code>Userscripts</code> フォルダを作ると分かりやすいです）。</li>
-        <li>
-          下のボタンから <code>gn-sticky.user.js</code> を保存し、<strong>「ファイル」アプリ</strong>の「ダウンロード」フォルダから、手順2で決めたフォルダへ移動します。
-          <div class="tools-row" style="margin-top:8px;">
-            <a href="./gn-sticky.user.js" class="btn btn-primary">直接インストール（自動更新対応）</a>
-            <a href="./gn-sticky.user.js" download="gn-sticky.user.js" class="btn btn-green">ファイルを保存（gn-sticky.user.js）</a>
-          </div>
-        </li>
-        <li><strong>設定 → Safari → 拡張機能 → Userscripts</strong> を開いてオンにし、下の「Webサイト」で使うサイト（または「すべてのWebサイト」）を許可します。</li>
-        <li>Safari でWeb記事を開き、右端に表示される「ノート」ボタンから使い始めます。</li>
-      </ol>
-      <details class="dev-box" style="margin-top:14px;">
-        <summary>自動更新で使いたい場合（Stay for Safari / Tampermonkey・PCブラウザ）</summary>
-        <p style="margin:8px 0 6px;">
-          上の「直接インストール（自動更新対応）」から導入すると、今後の機能追加や修正が自動で届くようになります。
-        </p>
-        <ul class="article-list" style="margin-bottom:4px;">
-          <li><strong>iPhone / iPad（Safari）</strong>：<strong>Stay for Safari</strong>（基本無料）または <strong>Tampermonkey</strong>（Safari版）を入れると自動更新に対応します。従来の「Userscripts」でも Safari の拡張機能メニューから更新できます（<a href="./updates.html#how-to-update">詳しい更新手順</a>）。</li>
-          <li><strong>PC（Chrome / Edge / Firefox）</strong>：拡張機能 <strong>Tampermonkey</strong> を入れ、Chrome / Edge の場合は拡張機能の「詳細」から<strong>「ユーザー スクリプトを許可する」</strong>をオンにしたあと、上の「直接インストール」を開きます。</li>
-        </ul>
-      </details>
+      <h2>はじめ方</h2>
+      <div class="setup-tabs" role="tablist" aria-label="端末の切り替え">
+        <button type="button" class="setup-tab active" data-setup-tab="pc" role="tab" aria-selected="true">PC（Chrome / Edge / Firefox / Mac）</button>
+        <button type="button" class="setup-tab" data-setup-tab="ios" role="tab" aria-selected="false">iPhone / iPad（Safari）</button>
+      </div>
+
+      <div id="setup-panel-pc" class="setup-panel active" role="tabpanel">
+        <ol class="steps">
+          <li>お使いのブラウザに拡張機能 <strong>「Tampermonkey」</strong> を追加します（Chrome ウェブストア / Edge アドオン / Firefox アドオン）。<br /><span style="font-size:13px;color:var(--muted);">※Mac の Safari をお使いの場合は、App Store から「Stay for Safari」「Tampermonkey」「Userscripts」のいずれかを入れます。</span></li>
+          <li><strong>Chrome / Edge の場合のみ</strong>：アドレスバーに <code>chrome://extensions/</code>（Edge は <code>edge://extensions/</code>）と入力して開き、Tampermonkey の「詳細」から <strong>「ユーザー スクリプトを許可する」</strong> をオンにします（Firefox はこの設定不要です）。</li>
+          <li>
+            下のボタンからスクリプトを開き、Tampermonkey の画面で <strong>「インストール」</strong> を押します（以降は自動で最新版に更新されます）。
+            <div class="tools-row" style="margin-top:8px;">
+              <a href="./gn-sticky.user.js" class="btn btn-primary">直接インストール（自動更新対応）</a>
+              <a href="./gn-sticky.user.js" download="gn-sticky.user.js" class="btn btn-green">ファイルを保存（gn-sticky.user.js）</a>
+            </div>
+          </li>
+          <li>Web記事を開き、右端の「ノート」ボタンまたは文章のマウス選択から使い始めます。</li>
+        </ol>
+      </div>
+
+      <div id="setup-panel-ios" class="setup-panel" role="tabpanel">
+        <ol class="steps">
+          <li>App Store で Safari 拡張機能 <strong>「Userscripts」</strong> をインストールします。<br /><span style="font-size:13px;color:var(--muted);">※自動更新を使いたい場合は <strong>「Stay for Safari」</strong>（基本無料）または <strong>「Tampermonkey」</strong>（Safari版）でも同じように使えます。</span></li>
+          <li><strong>「Userscripts」アプリ</strong>を開き、<strong>「Set Userscripts Directory」</strong> をタップして、スクリプトを置くフォルダを1つ決めます（iCloud Drive や「このiPhone内」に <code>Userscripts</code> フォルダを作ると分かりやすいです）。</li>
+          <li>
+            下の「直接インストール」を開くか、ファイルを保存して<strong>「ファイル」アプリ</strong>の「ダウンロード」フォルダから手順2のフォルダへ移動します。
+            <div class="tools-row" style="margin-top:8px;">
+              <a href="./gn-sticky.user.js" class="btn btn-primary">直接インストール（自動更新対応）</a>
+              <a href="./gn-sticky.user.js" download="gn-sticky.user.js" class="btn btn-green">ファイルを保存（gn-sticky.user.js）</a>
+            </div>
+          </li>
+          <li><strong>設定 → Safari → 拡張機能 → Userscripts</strong> を開いてオンにし、下の「Webサイト」で使うサイト（または「すべてのWebサイト」）を許可します。</li>
+          <li>Safari でWeb記事を開き、右端に表示される「ノート」ボタンから使い始めます。</li>
+        </ol>
+      </div>
+
       <div class="privacy-note" style="margin-top:14px;">
-        <strong>保存先について：</strong>マーカー・付箋・手書きメモはすべてお使いの端末内だけに保存され、外部サーバーへ送信されません。端末の変更やSafariのデータ消去に備えて、<a href="./manager.html" style="color:#14532D;font-weight:700;">メモの一覧・整理ページ</a>からバックアップできます。
+        <strong>保存先について：</strong>マーカー・付箋・手書きメモはすべてお使いの端末内だけに保存され、外部サーバーへ送信されません。端末の変更やブラウザのデータ消去に備えて、<a href="./manager.html" style="color:#14532D;font-weight:700;">メモの一覧・整理ページ</a>からバックアップできます。
       </div>
     </section>
 
@@ -571,17 +625,18 @@
 
       <h3>1. まずはマーカーを引いてみる</h3>
       <p>
-        この段落の中で残しておきたい文を選び、「ノート」から開く下のバーで「選択をマーク」を押します。
-        引いたマーカーをタップすると、色を変えたり消したりできます。
+        この段落の中で残しておきたい文を選びます。PCではマウスで選ぶだけでその場に色選択バーが出ます（スマホでは「ノート」から開く下のバーの「選択をマーク」を押します）。
+        引いたマーカーをクリック／タップすると、色を変えたり消したりできます。
       </p>
 
       <h3>2. 付箋を貼ってメモを書く</h3>
       <p>
-        下のバーで「付箋を貼る」を選んでから、この段落をタップすると付箋が貼れます。
+        下のバーで「付箋を貼る」を選んでから、この段落をクリック／タップすると付箋が貼れます。
         開いた付箋にはテキストでも手書きでもメモを残せます。テキストは文字サイズ・フォント・色の変更やリンク挿入に対応しており、付箋の右下をドラッグするとサイズも自由に変えられます。
       </p>
       <div class="callout">
-        引いたマーカーをタップして「＋付箋」を押すと、その文にメモを添えることもできます。
+        引いたマーカーをクリック／タップして「＋付箋」を押すと、その文にメモを添えることもできます。<br />
+        <strong>PCショートカット：</strong><span class="kbd">Esc</span> で閉じる・編集完了、<span class="kbd">Ctrl / ⌘ + Enter</span> でテキスト保存、<span class="kbd">Ctrl / ⌘ + Z</span> で手書きを戻す、<span class="kbd">Alt + M</span> で選択中の文を即マーク。
       </div>
 
       <h3>3. あとから見返す</h3>
@@ -607,7 +662,7 @@
 
     <footer>
       <p>
-        Site Highlighter v0.2.1 ・
+        Site Highlighter v0.2.2 ・
         <a href="./updates.html">更新情報</a> ・
         <a href="./updates.html#feedback">ご要望・不具合報告</a> ・
         <a href="./manager.html">メモの一覧・整理ページ</a>
@@ -654,10 +709,31 @@
         location.reload();
       });
 
+      const setupTabs = Array.from(document.querySelectorAll('[data-setup-tab]'));
+      function activateSetupTab(tabId) {
+        setupTabs.forEach(function (btn) {
+          const active = btn.getAttribute('data-setup-tab') === tabId;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-selected', active ? 'true' : 'false');
+        });
+        const pcPanel = document.getElementById('setup-panel-pc');
+        const iosPanel = document.getElementById('setup-panel-ios');
+        if (pcPanel) pcPanel.classList.toggle('active', tabId === 'pc');
+        if (iosPanel) iosPanel.classList.toggle('active', tabId === 'ios');
+      }
+      setupTabs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          activateSetupTab(btn.getAttribute('data-setup-tab'));
+        });
+      });
+      const isIosLike = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      activateSetupTab(isIosLike ? 'ios' : 'pc');
+
       updateStatus();
       window.addEventListener('focus', updateStatus);
     })();
   </script>
-  <script src="./gn-sticky.bundle.js?v=20270101160943"></script>
+  <script src="./gn-sticky.bundle.js?v=20270101161901"></script>
 </body>
 </html>

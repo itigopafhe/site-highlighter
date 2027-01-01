@@ -66,7 +66,7 @@ function bootstrap() {
   const placeBanner = document.createElement('div');
   placeBanner.className = 'gn-place-banner';
   const placeBannerText = document.createElement('span');
-  placeBannerText.textContent = '付箋を貼りたい段落をタップ';
+  placeBannerText.textContent = '付箋を貼りたい段落をクリック / タップ';
   placeBanner.appendChild(placeBannerText);
   const placeCancelBtn = document.createElement('button');
   placeCancelBtn.className = 'gn-place-cancel';
@@ -112,7 +112,7 @@ function bootstrap() {
     if (state.isStickyPlaceMode) {
       state.isTraceMode = false;
       if (popoverController) popoverController.closePopover();
-      showToast('貼りたい段落をタップしてください');
+      showToast('貼りたい段落をクリックまたはタップしてください');
     }
     fab.classList.toggle('placing', state.isStickyPlaceMode);
     fab.classList.toggle('tracing', state.isTraceMode);
@@ -389,7 +389,7 @@ function bootstrap() {
   // マーカー単体作成（note: null）
   async function createHighlightAnnotation(range) {
     const anchor = createAnchorFromRange(range);
-    if (!anchor) return;
+    if (!anchor) return null;
     const now = new Date().toISOString();
     const ann = {
       id: genId('ann'),
@@ -406,6 +406,7 @@ function bootstrap() {
     renderBottomBar();
     if (state.isListOpen && listController) listController.renderListModal();
     showToast('マーカーを追加しました');
+    return ann;
   }
 
   // 箇所指定付箋の作成（targetType: "block", colorId: null, note あり）
@@ -521,6 +522,25 @@ function bootstrap() {
         popoverController.closePopover();
         showToast('マーカーを削除しました');
       }
+    },
+    onQuickMarkSelection: async (range, colorId, openSticky) => {
+      if (colorId) {
+        state.activeColorId = colorId;
+      }
+      const created = await createHighlightAnnotation(range);
+      try {
+        const sel = window.getSelection();
+        if (sel) sel.removeAllRanges();
+      } catch {}
+      if (created && openSticky && cardController) {
+        if (!created.note) {
+          created.note = createEmptyNote(state.meta, 'text');
+          await saveCurrentPage();
+          highlightRenderer.renderHighlightsAndBadges();
+          renderBottomBar();
+        }
+        cardController.openCardForAnnotation(created.id, [created.id]);
+      }
     }
   });
 
@@ -557,7 +577,7 @@ function bootstrap() {
 
       const blockEl = findClosestBlockElement(e.target);
       if (!blockEl) {
-        showToast('本文の段落・見出し・箇条書きをタップしてください');
+        showToast('本文の段落・見出し・箇条書きを選んでください');
         return;
       }
       await createBlockSticky(blockEl);
@@ -624,6 +644,99 @@ function bootstrap() {
         state.suppressNextClick = false;
       }, 250);
       await createHighlightAnnotation(finalRange);
+    }
+  });
+
+  // PCマウス選択時のクイックマーカーポップオーバー（タッチ/ペン時はOSメニューと競合しないよう発火しない）
+  document.addEventListener('pointerup', (e) => {
+    if (e.pointerType !== 'mouse') return;
+    if (isEventInsideHost(e)) return;
+    if (state.isStickyPlaceMode || state.isTracing) return;
+    if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"]')) {
+      return;
+    }
+    setTimeout(() => {
+      const sel = window.getSelection();
+      if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+      if (sel.toString().trim().length === 0) return;
+      const range = sel.getRangeAt(0);
+      if (isNodeInsideHost(range.commonAncestorContainer)) return;
+      const rect = range.getBoundingClientRect();
+      if (!rect || (rect.width === 0 && rect.height === 0)) return;
+      const anchorX = Math.round(rect.left + rect.width / 2);
+      const anchorY = Math.round(rect.top);
+      popoverController.openSelectionPopover(range.cloneRange(), anchorX, anchorY);
+    }, 10);
+  });
+
+  // PC向けキーボードショートカット
+  document.addEventListener('keydown', async (e) => {
+    if (e.isComposing) return;
+    const activeEl = document.activeElement;
+    const inEditable = Boolean(
+      activeEl &&
+        activeEl !== host &&
+        (activeEl.tagName === 'INPUT' ||
+          activeEl.tagName === 'TEXTAREA' ||
+          activeEl.isContentEditable)
+    );
+
+    if (e.key === 'Escape') {
+      if (state.isStickyPlaceMode) {
+        e.preventDefault();
+        setStickyPlaceMode(false);
+        return;
+      }
+      if (state.popoverOpen && popoverController) {
+        e.preventDefault();
+        popoverController.closePopover();
+        return;
+      }
+      if (state.isListOpen && listController) {
+        e.preventDefault();
+        listController.toggleListModal(false);
+        return;
+      }
+      if (state.openAnnId && cardController) {
+        e.preventDefault();
+        if (state.isTextEditing) {
+          await cardController.finishTextEditing();
+        } else {
+          await cardController.closeCard();
+        }
+        return;
+      }
+    }
+
+    // 手書きモード中の戻す / 進む（Cmd/Ctrl + Z, Cmd/Ctrl + Shift + Z, Ctrl + Y）
+    if (!inEditable && state.openAnnId && state.activeTab === 'handwriting' && cardController) {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && !e.altKey) {
+        const k = e.key.toLowerCase();
+        if (k === 'z' && !e.shiftKey) {
+          e.preventDefault();
+          cardController.hwUndo();
+          return;
+        }
+        if ((k === 'z' && e.shiftKey) || (k === 'y' && e.ctrlKey && !e.metaKey)) {
+          e.preventDefault();
+          cardController.hwRedo();
+          return;
+        }
+      }
+    }
+
+    // Alt + M：選択中のテキストを即マーク
+    if (!inEditable && e.altKey && !e.metaKey && !e.ctrlKey && e.key.toLowerCase() === 'm') {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0 && !sel.isCollapsed && sel.toString().trim().length > 0) {
+        const range = sel.getRangeAt(0);
+        if (!isNodeInsideHost(range.commonAncestorContainer)) {
+          e.preventDefault();
+          if (popoverController) popoverController.closePopover();
+          await createHighlightAnnotation(range.cloneRange());
+        }
+      }
     }
   });
 

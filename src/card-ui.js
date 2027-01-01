@@ -454,7 +454,7 @@ export function createCardController({
       const isAct = idx === activeColorSlot;
       btn.className = 'gn-tb-color-btn' + (isAct ? ' active' : '');
       btn.style.backgroundColor = hex;
-      btn.title = isAct ? 'タップしてプリセット一覧を開く' : '文字色を変更';
+      btn.title = isAct ? 'クリック／タップしてプリセット一覧を開く' : '文字色を変更';
       if (isAct) {
         btn.appendChild(createChevronSvg(isDarkHexColor(hex) ? '#FFFFFF' : '#111827', 'right'));
       }
@@ -1609,6 +1609,31 @@ export function createCardController({
     }
   });
 
+  async function finishTextEditing() {
+    if (!state.isTextEditing) return;
+    clearTimeout(textSaveTimer);
+    const ann = getOpenAnnotation(state);
+    if (ann && ann.note) {
+      ann.note.text.body = textEdit.value;
+      ann.note.hasContent = noteHasContent(ann.note);
+      ann.updatedAt = new Date().toISOString();
+      await onSave();
+      onBadgesDirty();
+      if (state.isListOpen) onListDirty();
+    }
+    state.isTextEditing = false;
+    closeInlinePanel();
+    renderCard();
+  }
+
+  textEdit.addEventListener('keydown', (e) => {
+    if (e.isComposing) return;
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+      e.preventDefault();
+      finishTextEditing();
+    }
+  });
+
   textEdit.addEventListener('input', () => {
     clearTimeout(textSaveTimer);
     textSaveTimer = setTimeout(async () => {
@@ -1625,6 +1650,9 @@ export function createCardController({
   return {
     openCardForAnnotation,
     closeCard,
-    renderCard
+    renderCard,
+    finishTextEditing,
+    hwUndo: () => hwController.hwUndo(),
+    hwRedo: () => hwController.hwRedo()
   };
 }

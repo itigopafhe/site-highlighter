@@ -10,8 +10,10 @@ export function createPopoverController({
   onChangeColor,
   onOpenOrCreateSticky,
   onDeleteMarkerOnly,
-  onDeleteAnnotation
+  onDeleteAnnotation,
+  onQuickMarkSelection
 }) {
+  let pendingSelectionRange = null;
   const popover = document.createElement('div');
   popover.className = 'gn-popover';
   shadow.appendChild(popover);
@@ -48,7 +50,62 @@ export function createPopoverController({
     popover.style.top = top + 'px';
   }
 
+  function renderSelectionPopover() {
+    if (!state.popoverOpen || !pendingSelectionRange) {
+      popover.classList.remove('open');
+      return;
+    }
+    popover.textContent = '';
+
+    const colorGrp = document.createElement('div');
+    colorGrp.className = 'gn-pop-group';
+    for (const col of state.meta.highlightPalette) {
+      const dot = document.createElement('button');
+      dot.className = 'gn-pop-dot' + (state.activeColorId === col.id ? ' active' : '');
+      dot.style.backgroundColor = col.hex;
+      dot.title = col.label + 'でマーク';
+      dot.setAttribute('aria-label', col.label + 'でマーク');
+      dot.addEventListener('pointerdown', (e) => e.preventDefault());
+      dot.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const range = pendingSelectionRange;
+        closePopover();
+        if (range && onQuickMarkSelection) {
+          await onQuickMarkSelection(range, col.id, false);
+        }
+      });
+      colorGrp.appendChild(dot);
+    }
+    popover.appendChild(colorGrp);
+
+    const sep = document.createElement('span');
+    sep.className = 'gn-pop-sep';
+    popover.appendChild(sep);
+
+    const stickyBtn = document.createElement('button');
+    stickyBtn.className = 'gn-pop-btn primary';
+    stickyBtn.textContent = '＋付箋';
+    stickyBtn.title = 'マークして付箋を開く';
+    stickyBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+    stickyBtn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      const range = pendingSelectionRange;
+      closePopover();
+      if (range && onQuickMarkSelection) {
+        await onQuickMarkSelection(range, state.activeColorId, true);
+      }
+    });
+    popover.appendChild(stickyBtn);
+
+    popover.classList.add('open');
+    positionPopover();
+  }
+
   function renderPopover() {
+    if (pendingSelectionRange) {
+      renderSelectionPopover();
+      return;
+    }
     const ann = getActiveAnnotation();
     if (!state.popoverOpen || !ann) {
       popover.classList.remove('open');
@@ -178,6 +235,7 @@ export function createPopoverController({
   }
 
   function openPopover(annId, overlapIds, clientX, clientY) {
+    pendingSelectionRange = null;
     state.popoverOpen = true;
     state.popoverAnnId = annId;
     state.popoverOverlapIds =
@@ -187,7 +245,18 @@ export function createPopoverController({
     renderPopover();
   }
 
+  function openSelectionPopover(range, clientX, clientY) {
+    pendingSelectionRange = range;
+    state.popoverOpen = true;
+    state.popoverAnnId = null;
+    state.popoverOverlapIds = [];
+    state.popoverAnchorPoint = { x: clientX, y: clientY };
+    state.popoverConfirmDelete = false;
+    renderSelectionPopover();
+  }
+
   function closePopover() {
+    pendingSelectionRange = null;
     state.popoverOpen = false;
     state.popoverAnnId = null;
     state.popoverOverlapIds = [];
@@ -197,6 +266,7 @@ export function createPopoverController({
 
   return {
     openPopover,
+    openSelectionPopover,
     closePopover,
     renderPopover
   };
