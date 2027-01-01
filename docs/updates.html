@@ -211,6 +211,50 @@
       color: #166534;
       font-weight: 600;
     }
+    .update-guide-box {
+      border: 1px solid #BFDBFE;
+      background: #EFF6FF;
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 14px;
+    }
+    .update-guide-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .update-method-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .update-method {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      background: #FAFAF9;
+    }
+    .update-method h3 {
+      margin: 0 0 6px;
+      font-size: 14.5px;
+    }
+    .update-method p,
+    .update-method ol,
+    .update-method ul {
+      margin: 0;
+      font-size: 13.5px;
+      color: #374151;
+    }
+    .update-method ol,
+    .update-method ul {
+      padding-left: 18px;
+      margin-top: 6px;
+    }
+    .update-method li {
+      margin-bottom: 4px;
+    }
     footer {
       text-align: center;
       font-size: 12px;
@@ -237,6 +281,48 @@
     <section class="card">
       <h1>更新情報・ご要望</h1>
       <p class="muted">新機能のお知らせや改善内容、ご意見・不具合報告はこちらから確認・送信できます。</p>
+    </section>
+
+    <section id="how-to-update" class="card" aria-label="最新版への更新方法">
+      <h2>最新版への更新方法</h2>
+      <div class="update-guide-box">
+        <p style="margin:0;font-size:13.5px;color:#1E3A8A;">
+          お使いのアプリによって更新手順が異なります。下のボタンから最新版を開いて更新してください（保存済みのマーカーや付箋データは消えません）。
+        </p>
+        <div class="update-guide-actions">
+          <a href="./gn-sticky.user.js" class="btn primary">最新版を開く（自動更新対応）</a>
+          <a href="./gn-sticky.user.js" download="gn-sticky.user.js" class="btn">ファイルを保存（gn-sticky.user.js）</a>
+        </div>
+      </div>
+
+      <div class="update-method-list">
+        <div class="update-method">
+          <h3>Stay for Safari / Tampermonkey（スマホ・PC）をお使いの場合</h3>
+          <p>通常は自動で最新版に更新されます。すぐ反映したいときは、上の<strong>「最新版を開く（自動更新対応）」</strong>を押し、表示された画面で「更新（またはインストール）」をタップしてください。</p>
+        </div>
+
+        <div class="update-method">
+          <h3>iPhone / iPad の「Userscripts」アプリをお使いの場合</h3>
+          <p>次のどちらかやりやすい方法で更新できます。</p>
+          <ul>
+            <li>
+              <strong>方法A：Safari の画面からそのまま更新する（かんたん）</strong>
+              <ol>
+                <li>上の<strong>「最新版を開く（自動更新対応）」</strong>をタップして、スクリプトの画面を開きます。</li>
+                <li>Safari のアドレスバー（URL欄）の左にある<strong>拡張機能マーク（パズル型や「ぁあ」マーク）→「Userscripts」</strong>をタップします。</li>
+                <li>出てきた画面の上にある<strong>「Tap to install（または Update）」</strong>を押すと最新版に置き換わります。</li>
+              </ol>
+            </li>
+            <li style="margin-top:8px;">
+              <strong>方法B：ファイルを入れ替える（確実）</strong>
+              <ol>
+                <li>上の<strong>「ファイルを保存（gn-sticky.user.js）」</strong>をタップして最新版を保存します。</li>
+                <li><strong>「ファイル」アプリ</strong>の「ダウンロード」フォルダから、はじめに設定した <code>Userscripts</code> フォルダへ移動し、確認が出たら<strong>「置き換える」</strong>を選びます。</li>
+              </ol>
+            </li>
+          </ul>
+        </div>
+      </div>
     </section>
 
     <section class="card" aria-label="最新のお知らせ">

@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="gn-manager-app" content="1" />
+  <meta name="gn-latest-version" content="0.2.1" />
   <title>メモの一覧・整理 | Site Highlighter</title>
-  <link rel="stylesheet" href="./manager.css?v=20270101160308" />
+  <link rel="stylesheet" href="./manager.css?v=20270101160943" />
 </head>
 <body>
   <header class="mgr-header">
@@ -26,7 +27,16 @@
   </header>
 
   <div id="offline-banner" class="mgr-banner hidden" role="status">
-    <strong>拡張機能が未接続です：</strong>現在はデモページと同じブラウザ内の一時データのみを表示しています。一般のWebサイトで保存したメモを管理するには、<a href="./gn-sticky.user.js" download="gn-sticky.user.js" style="color:#92400e;font-weight:700;">Userscript をダウンロード</a>して Safari の Userscripts 拡張機能で有効にしてから再読み込みしてください。
+    <strong>拡張機能が未接続です：</strong>現在はデモページと同じブラウザ内の一時データのみを表示しています。一般のWebサイトで保存したメモを管理するには、<a href="./gn-sticky.user.js" style="color:#92400e;font-weight:700;">Userscript を導入</a>して有効にしてから再読み込みしてください。
+  </div>
+
+  <div id="update-banner" class="mgr-banner update hidden" role="status">
+    <div class="mgr-banner-text" id="update-banner-text"></div>
+    <div class="mgr-banner-actions">
+      <a href="./gn-sticky.user.js" class="mgr-banner-btn primary">最新版を開く</a>
+      <a href="./updates.html#how-to-update" class="mgr-banner-btn">更新方法を見る</a>
+      <button type="button" id="update-banner-close" class="mgr-banner-close" aria-label="閉じる">×</button>
+    </div>
   </div>
 
   <main class="mgr-main">
@@ -243,6 +253,6 @@
 
   <div id="mgr-toast" class="mgr-toast" role="status" aria-live="polite"></div>
 
-  <script src="./manager.js?v=20270101160308"></script>
+  <script src="./manager.js?v=20270101160943"></script>
 </body>
 </html>

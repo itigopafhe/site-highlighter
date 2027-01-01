@@ -2539,6 +2539,63 @@
     });
   }
 
+  function compareSemver(a, b) {
+    const pa = String(a || '0.0.0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const pb = String(b || '0.0.0').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0);
+    const len = Math.max(pa.length, pb.length, 3);
+    for (let i = 0; i < len; i++) {
+      const va = pa[i] || 0;
+      const vb = pb[i] || 0;
+      if (va < vb) return -1;
+      if (va > vb) return 1;
+    }
+    return 0;
+  }
+
+  function checkAndShowUpdateBanner() {
+    const updateBanner = document.getElementById('update-banner');
+    const updateText = document.getElementById('update-banner-text');
+    const closeBtn = document.getElementById('update-banner-close');
+    if (!updateBanner || !updateText) return;
+
+    const latestMeta = document.querySelector('meta[name="gn-latest-version"]');
+    const latestVer = latestMeta ? String(latestMeta.getAttribute('content') || '').trim() : '';
+    const currentVer = state.bridgeInfo && state.bridgeInfo.version ? String(state.bridgeInfo.version).trim() : '';
+    if (!state.connected || !latestVer || !currentVer) {
+      updateBanner.classList.add('hidden');
+      return;
+    }
+
+    const dismissKey = '__gn_dismissed_update_' + latestVer;
+    try {
+      if (sessionStorage.getItem(dismissKey) === '1') {
+        updateBanner.classList.add('hidden');
+        return;
+      }
+    } catch {}
+
+    if (compareSemver(currentVer, latestVer) < 0) {
+      updateText.textContent = '';
+      const strong = document.createElement('strong');
+      strong.textContent = '新しいバージョン（v' + latestVer + '）があります：';
+      updateText.appendChild(strong);
+      updateText.appendChild(document.createTextNode('現在お使いのバージョンは v' + currentVer + ' です。'));
+      updateBanner.classList.remove('hidden');
+
+      if (closeBtn && !closeBtn.dataset.wired) {
+        closeBtn.dataset.wired = '1';
+        closeBtn.addEventListener('click', () => {
+          updateBanner.classList.add('hidden');
+          try {
+            sessionStorage.setItem(dismissKey, '1');
+          } catch {}
+        });
+      }
+    } else {
+      updateBanner.classList.add('hidden');
+    }
+  }
+
   async function init() {
     wireEvents();
     await api.ping();
@@ -2550,6 +2607,7 @@
       badge.textContent =
         'Userscript接続中' + (state.bridgeInfo && state.bridgeInfo.version ? ' (v' + state.bridgeInfo.version + ')' : '');
       banner.classList.add('hidden');
+      checkAndShowUpdateBanner();
     } else {
       badge.className = 'mgr-conn-badge offline';
       badge.textContent = '拡張機能未接続（お試しデータ表示）';

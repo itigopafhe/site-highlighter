@@ -140,6 +140,67 @@ body {
   font-size: 12.5px;
 }
 
+.mgr-banner.update {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  border-color: #BFDBFE;
+  background: #EFF6FF;
+  color: #1E3A8A;
+}
+
+.mgr-banner.update.hidden {
+  display: none;
+}
+
+.mgr-banner-text {
+  line-height: 1.5;
+}
+
+.mgr-banner-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.mgr-banner-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 7px;
+  border: 1px solid #93C5FD;
+  background: #FFFFFF;
+  color: #1D4ED8;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.mgr-banner-btn.primary {
+  background: #2563EB;
+  border-color: #2563EB;
+  color: #FFFFFF;
+}
+
+.mgr-banner-close {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: #1E40AF;
+  font-size: 16px;
+  line-height: 1;
+  padding: 2px 6px;
+  cursor: pointer;
+  border-radius: 6px;
+}
+
+.mgr-banner-close:hover {
+  background: rgba(37, 99, 235, 0.12);
+}
+
 .mgr-main {
   max-width: 1240px;
   margin: 0 auto;

@@ -124,7 +124,7 @@ function updateIndexCacheQuery(indexPath, cacheKey, version) {
   return false;
 }
 
-function updateManagerCacheQuery(managerPath, cacheKey) {
+function updateManagerCacheQuery(managerPath, cacheKey, version) {
   if (!existsSync(managerPath)) return false;
   const html = readFileSync(managerPath, 'utf8');
   const nextHtml = html
@@ -135,6 +135,10 @@ function updateManagerCacheQuery(managerPath, cacheKey) {
     .replace(
       /src="\.\/manager\.js(?:\?v=[^"]*)?"/,
       `src="./manager.js?v=${cacheKey}"`
+    )
+    .replace(
+      /(<meta name="gn-latest-version" content=")[^"]*(")/,
+      `$1${version}$2`
     );
   if (nextHtml !== html) {
     writeFileSync(managerPath, nextHtml, 'utf8');
@@ -175,7 +179,7 @@ function main() {
   writeFileSync(docsUserscriptPath, userscriptOut, 'utf8');
   writeFileSync(bundlePath, bundleOut, 'utf8');
   const updatedHtml = updateIndexCacheQuery(indexPath, cacheKey, version);
-  const updatedManagerHtml = updateManagerCacheQuery(managerPath, cacheKey);
+  const updatedManagerHtml = updateManagerCacheQuery(managerPath, cacheKey, version);
 
   console.log(`Built v${version} (${buildTime})`);
   console.log(`  - dist/gn-sticky.user.js (${Buffer.byteLength(userscriptOut, 'utf8')} bytes)`);
