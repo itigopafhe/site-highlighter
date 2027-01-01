@@ -1,11 +1,12 @@
 {
   "name": "site-highlighter",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "type": "module",
   "description": "GoodNotes風 Webマーカー＆正方形フローティング付箋 Userscript",
   "scripts": {
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "release": "node scripts/build.mjs --bump=patch"
   },
   "engines": {
     "node": ">=18"

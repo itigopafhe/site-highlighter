@@ -79,6 +79,8 @@ function buildUserscriptHeader(version, buildTime) {
     '// @grant        GM.setValue',
     '// @grant        GM.deleteValue',
     '// @grant        GM.listValues',
+    '// @homepageURL  https://itigopafhe.github.io/site-highlighter/',
+    '// @supportURL   https://itigopafhe.github.io/site-highlighter/updates.html#feedback',
     '// @updateURL    https://itigopafhe.github.io/site-highlighter/gn-sticky.user.js',
     '// @downloadURL  https://itigopafhe.github.io/site-highlighter/gn-sticky.user.js',
     '// @run-at       document-idle',
@@ -95,13 +97,26 @@ function buildBrowserBanner(version, buildTime) {
   ].join('\n');
 }
 
-function updateIndexCacheQuery(indexPath, cacheKey) {
+function bumpSemver(version, kind) {
+  const parts = String(version || '0.2.0').split('.').map((n) => parseInt(n, 10) || 0);
+  while (parts.length < 3) parts.push(0);
+  if (kind === 'major') return `${parts[0] + 1}.0.0`;
+  if (kind === 'minor') return `${parts[0]}.${parts[1] + 1}.0`;
+  return `${parts[0]}.${parts[1]}.${parts[2] + 1}`;
+}
+
+function updateIndexCacheQuery(indexPath, cacheKey, version) {
   if (!existsSync(indexPath)) return false;
   const html = readFileSync(indexPath, 'utf8');
-  const nextHtml = html.replace(
-    /src="\.\/gn-sticky\.bundle\.js(?:\?v=[^"]*)?"/,
-    `src="./gn-sticky.bundle.js?v=${cacheKey}"`
-  );
+  const nextHtml = html
+    .replace(
+      /src="\.\/gn-sticky\.bundle\.js(?:\?v=[^"]*)?"/,
+      `src="./gn-sticky.bundle.js?v=${cacheKey}"`
+    )
+    .replace(
+      /Site Highlighter v\d+\.\d+\.\d+/,
+      `Site Highlighter v${version}`
+    );
   if (nextHtml !== html) {
     writeFileSync(indexPath, nextHtml, 'utf8');
     return true;
@@ -129,7 +144,14 @@ function updateManagerCacheQuery(managerPath, cacheKey) {
 }
 
 function main() {
-  const pkg = JSON.parse(readFileSync(resolve(ROOT_DIR, 'package.json'), 'utf8'));
+  const pkgPath = resolve(ROOT_DIR, 'package.json');
+  const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+  const bumpArg = process.argv.find((a) => a.startsWith('--bump='));
+  if (bumpArg) {
+    const kind = bumpArg.split('=')[1] || 'patch';
+    pkg.version = bumpSemver(pkg.version || '0.2.0', kind);
+    writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+  }
   const version = pkg.version || '0.2.0';
   const { display: buildTime, cacheKey } = formatJstBuildInfo(new Date());
 
@@ -152,7 +174,7 @@ function main() {
   writeFileSync(userscriptPath, userscriptOut, 'utf8');
   writeFileSync(docsUserscriptPath, userscriptOut, 'utf8');
   writeFileSync(bundlePath, bundleOut, 'utf8');
-  const updatedHtml = updateIndexCacheQuery(indexPath, cacheKey);
+  const updatedHtml = updateIndexCacheQuery(indexPath, cacheKey, version);
   const updatedManagerHtml = updateManagerCacheQuery(managerPath, cacheKey);
 
   console.log(`Built v${version} (${buildTime})`);
