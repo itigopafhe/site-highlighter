@@ -135,7 +135,7 @@ export function createCardController({
 
   // --- テキスト面（パターンB） ---
   const textPane = document.createElement('div');
-  textPane.className = 'gn-pane gn-pane-overlay';
+  textPane.className = 'gn-pane gn-pane-overlay gn-text-pane';
   paperBody.appendChild(textPane);
 
   const textToolbar = document.createElement('div');

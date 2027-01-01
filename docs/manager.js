@@ -675,11 +675,29 @@
 
   function hwClientToSvgPoint(clientX, clientY) {
     const svg = document.getElementById('hw-modal-svg');
+    const ctm = typeof svg.getScreenCTM === 'function' ? svg.getScreenCTM() : null;
+    if (ctm && typeof svg.createSVGPoint === 'function') {
+      try {
+        const pt = svg.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+        return {
+          x: Math.max(0, Math.min(500, svgPt.x)),
+          y: Math.max(0, Math.min(500, svgPt.y))
+        };
+      } catch {
+        // fallback below
+      }
+    }
     const rect = svg.getBoundingClientRect();
     if (!rect.width || !rect.height) return null;
+    const scale = Math.min(rect.width / 500, rect.height / 500);
+    const offsetX = (rect.width - 500 * scale) / 2;
+    const offsetY = (rect.height - 500 * scale) / 2;
     return {
-      x: Math.max(0, Math.min(500, ((clientX - rect.left) / rect.width) * 500)),
-      y: Math.max(0, Math.min(500, ((clientY - rect.top) / rect.height) * 500))
+      x: Math.max(0, Math.min(500, (clientX - rect.left - offsetX) / scale)),
+      y: Math.max(0, Math.min(500, (clientY - rect.top - offsetY) / scale))
     };
   }
 

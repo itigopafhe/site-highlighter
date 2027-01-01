@@ -499,11 +499,10 @@ export const UI_STYLES = `
     color: #b91c1c;
     font-weight: 700;
   }
-  /* 正方形の紙面コンテナ */
+  /* 紙面コンテナ（テキスト面・手書きSVG面それぞれを1:1正方形に維持） */
   .gn-paper-body {
     position: relative;
     width: 100%;
-    aspect-ratio: 1 / 1;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -512,10 +511,12 @@ export const UI_STYLES = `
     display: none;
     flex-direction: column;
     width: 100%;
-    height: 100%;
   }
   .gn-pane.active {
     display: flex;
+  }
+  .gn-text-pane {
+    aspect-ratio: 1 / 1;
   }
   /* テキスト面（パターンB） */
   .gn-text-toolbar {
@@ -705,12 +706,12 @@ export const UI_STYLES = `
     box-shadow: 0 2px 6px rgba(0,0,0,0.14);
     cursor: pointer;
   }
-  /* 手書き面（500x500 SVG） */
+  /* 手書き面（500x500 SVG・左右余白なしの完全1:1正方形） */
   .gn-svg-wrap {
-    flex: 1;
     width: 100%;
-    min-height: 0;
+    aspect-ratio: 1 / 1;
     position: relative;
+    flex-shrink: 0;
   }
   .gn-hw-svg {
     width: 100%;

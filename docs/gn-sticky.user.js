@@ -2,7 +2,7 @@
 // @name         GoodNotes風 Webマーカー＆正方形付箋
 // @namespace    gn-web-sticky
 // @version      0.2.0
-// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2026-12-31 01:11 JST)
+// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2027-01-01 14:57 JST)
 // @match        https://itigopafhe.github.io/*
 // @match        https://*/*
 // @match        http://*/*
@@ -18,7 +18,7 @@
   'use strict';
 
   const __GN_VERSION__ = "0.2.0";
-  const __GN_BUILD_TIME__ = "2026-12-31 01:11 JST";
+  const __GN_BUILD_TIME__ = "2027-01-01 14:57 JST";
 
   // --- src/constants.js ---
   // =========================================================
@@ -1260,11 +1260,10 @@
       color: #b91c1c;
       font-weight: 700;
     }
-    /* 正方形の紙面コンテナ */
+    /* 紙面コンテナ（テキスト面・手書きSVG面それぞれを1:1正方形に維持） */
     .gn-paper-body {
       position: relative;
       width: 100%;
-      aspect-ratio: 1 / 1;
       display: flex;
       flex-direction: column;
       overflow: hidden;
@@ -1273,10 +1272,12 @@
       display: none;
       flex-direction: column;
       width: 100%;
-      height: 100%;
     }
     .gn-pane.active {
       display: flex;
+    }
+    .gn-text-pane {
+      aspect-ratio: 1 / 1;
     }
     /* テキスト面（パターンB） */
     .gn-text-toolbar {
@@ -1466,12 +1467,12 @@
       box-shadow: 0 2px 6px rgba(0,0,0,0.14);
       cursor: pointer;
     }
-    /* 手書き面（500x500 SVG） */
+    /* 手書き面（500x500 SVG・左右余白なしの完全1:1正方形） */
     .gn-svg-wrap {
-      flex: 1;
       width: 100%;
-      min-height: 0;
+      aspect-ratio: 1 / 1;
       position: relative;
+      flex-shrink: 0;
     }
     .gn-hw-svg {
       width: 100%;
@@ -2349,10 +2350,28 @@
     }
   
     function clientToSvgPoint(clientX, clientY) {
+      const ctm = typeof hwSvg.getScreenCTM === 'function' ? hwSvg.getScreenCTM() : null;
+      if (ctm && typeof hwSvg.createSVGPoint === 'function') {
+        try {
+          const pt = hwSvg.createSVGPoint();
+          pt.x = clientX;
+          pt.y = clientY;
+          const svgPt = pt.matrixTransform(ctm.inverse());
+          return {
+            x: Math.max(0, Math.min(500, Math.round(svgPt.x * 10) / 10)),
+            y: Math.max(0, Math.min(500, Math.round(svgPt.y * 10) / 10))
+          };
+        } catch {
+          // fallback below
+        }
+      }
       const rect = hwSvg.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;
-      const x = Math.round((clientX - rect.left) / (rect.width / 500));
-      const y = Math.round((clientY - rect.top) / (rect.height / 500));
+      const scale = Math.min(rect.width / 500, rect.height / 500);
+      const offsetX = (rect.width - 500 * scale) / 2;
+      const offsetY = (rect.height - 500 * scale) / 2;
+      const x = Math.round(((clientX - rect.left - offsetX) / scale) * 10) / 10;
+      const y = Math.round(((clientY - rect.top - offsetY) / scale) * 10) / 10;
       return {
         x: Math.max(0, Math.min(500, x)),
         y: Math.max(0, Math.min(500, y))
@@ -2555,6 +2574,7 @@
         return;
       }
   
+      e.preventDefault();
       const pt = clientToSvgPoint(e.clientX, e.clientY);
       if (!pt) return;
   
@@ -2583,6 +2603,7 @@
   
     hwSvg.addEventListener('pointermove', (e) => {
       if (!state.hwIsPointerDown) return;
+      e.preventDefault();
       const ann = getOpenAnnotation(state);
       if (!ann) return;
       const pt = clientToSvgPoint(e.clientX, e.clientY);
@@ -2965,7 +2986,7 @@
   
     // --- テキスト面（パターンB） ---
     const textPane = document.createElement('div');
-    textPane.className = 'gn-pane gn-pane-overlay';
+    textPane.className = 'gn-pane gn-pane-overlay gn-text-pane';
     paperBody.appendChild(textPane);
   
     const textToolbar = document.createElement('div');

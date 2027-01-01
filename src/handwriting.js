@@ -54,10 +54,28 @@ export function createHandwritingController({
   }
 
   function clientToSvgPoint(clientX, clientY) {
+    const ctm = typeof hwSvg.getScreenCTM === 'function' ? hwSvg.getScreenCTM() : null;
+    if (ctm && typeof hwSvg.createSVGPoint === 'function') {
+      try {
+        const pt = hwSvg.createSVGPoint();
+        pt.x = clientX;
+        pt.y = clientY;
+        const svgPt = pt.matrixTransform(ctm.inverse());
+        return {
+          x: Math.max(0, Math.min(500, Math.round(svgPt.x * 10) / 10)),
+          y: Math.max(0, Math.min(500, Math.round(svgPt.y * 10) / 10))
+        };
+      } catch {
+        // fallback below
+      }
+    }
     const rect = hwSvg.getBoundingClientRect();
     if (rect.width <= 0 || rect.height <= 0) return null;
-    const x = Math.round((clientX - rect.left) / (rect.width / 500));
-    const y = Math.round((clientY - rect.top) / (rect.height / 500));
+    const scale = Math.min(rect.width / 500, rect.height / 500);
+    const offsetX = (rect.width - 500 * scale) / 2;
+    const offsetY = (rect.height - 500 * scale) / 2;
+    const x = Math.round(((clientX - rect.left - offsetX) / scale) * 10) / 10;
+    const y = Math.round(((clientY - rect.top - offsetY) / scale) * 10) / 10;
     return {
       x: Math.max(0, Math.min(500, x)),
       y: Math.max(0, Math.min(500, y))
@@ -260,6 +278,7 @@ export function createHandwritingController({
       return;
     }
 
+    e.preventDefault();
     const pt = clientToSvgPoint(e.clientX, e.clientY);
     if (!pt) return;
 
@@ -288,6 +307,7 @@ export function createHandwritingController({
 
   hwSvg.addEventListener('pointermove', (e) => {
     if (!state.hwIsPointerDown) return;
+    e.preventDefault();
     const ann = getOpenAnnotation(state);
     if (!ann) return;
     const pt = clientToSvgPoint(e.clientX, e.clientY);
