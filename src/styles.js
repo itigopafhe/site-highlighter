@@ -1378,18 +1378,44 @@ export const UI_STYLES = `
     top: 16px;
     transform: translateX(-50%);
     z-index: 2147483300;
-    background: rgba(17,24,39,0.92);
-    color: #fff;
+    background: rgba(24, 24, 27, 0.9);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+    color: #f4f4f5;
     padding: 7px 14px;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 600;
     display: none;
+    align-items: center;
+    gap: 10px;
     pointer-events: none;
-    max-width: calc(100vw - 32px);
+    max-width: calc(100vw - 24px);
     text-align: center;
   }
   .gn-toast.show {
-    display: block;
+    display: inline-flex;
+  }
+  .gn-toast.has-action {
+    pointer-events: auto;
+    padding: 6px 8px 6px 14px;
+  }
+  .gn-toast-action {
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.14);
+    color: #ffffff;
+    border-radius: 999px;
+    padding: 3px 10px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: background 0.14s ease;
+  }
+  .gn-toast-action:hover {
+    background: rgba(255, 255, 255, 0.26);
   }
 `;

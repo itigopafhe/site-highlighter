@@ -60,11 +60,58 @@ function bootstrap() {
   shadow.appendChild(toastEl);
 
   let toastTimer = null;
-  function showToast(msg) {
-    toastEl.textContent = msg;
+  function showToast(msg, opts) {
+    toastEl.textContent = '';
+    const textSpan = document.createElement('span');
+    textSpan.textContent = msg;
+    toastEl.appendChild(textSpan);
+
+    const hasAction = Boolean(opts && opts.actionLabel && typeof opts.onAction === 'function');
+    toastEl.classList.toggle('has-action', hasAction);
+    if (hasAction) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'gn-toast-action';
+      btn.textContent = opts.actionLabel;
+      btn.addEventListener('pointerdown', (e) => e.preventDefault());
+      btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        clearTimeout(toastTimer);
+        toastEl.classList.remove('show', 'has-action');
+        await opts.onAction();
+      });
+      toastEl.appendChild(btn);
+    }
+
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2200);
+    toastTimer = setTimeout(() => {
+      toastEl.classList.remove('show', 'has-action');
+    }, hasAction ? 4500 : 2200);
+  }
+
+  // マーカー追加・削除の取り消しスタック（最大20件、ページ内セッション限定）
+  const undoStack = [];
+  function pushUndo(entry) {
+    undoStack.push(entry);
+    if (undoStack.length > 20) undoStack.shift();
+  }
+  async function performLastUndo() {
+    if (undoStack.length === 0) return false;
+    const entry = undoStack.pop();
+    try {
+      await entry.undo();
+      await saveCurrentPage();
+      if (popoverController && state.popoverOpen) popoverController.closePopover();
+      highlightRenderer.renderHighlightsAndBadges();
+      renderBottomBar();
+      if (state.isListOpen && listController) listController.renderListModal();
+      showToast(entry.label);
+      return true;
+    } catch {
+      showToast('元に戻せませんでした');
+      return false;
+    }
   }
 
   // 付箋配置モードバナー
@@ -496,7 +543,20 @@ function bootstrap() {
     highlightRenderer.renderHighlightsAndBadges();
     renderBottomBar();
     if (state.isListOpen && listController) listController.renderListModal();
-    showToast('マーカーを追加しました');
+    const createdId = ann.id;
+    pushUndo({
+      label: '直前のマーカーを取り消しました',
+      undo: async () => {
+        state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== createdId);
+        if (state.openAnnId === createdId && cardController) {
+          await cardController.closeCard();
+        }
+      }
+    });
+    showToast('マーカーを追加しました', {
+      actionLabel: '元に戻す',
+      onAction: performLastUndo
+    });
     return ann;
   }
 
@@ -568,6 +628,7 @@ function bootstrap() {
     onDeleteMarkerOnly: async (annId) => {
       const ann = state.pageData.annotations.find((a) => a.id === annId);
       if (!ann) return;
+      const prevSnapshot = JSON.parse(JSON.stringify(ann));
       const range = state.resolvedRanges.get(annId);
       const blockEl = range ? findClosestBlockElement(range.startContainer) : null;
       ann.targetType = 'block';
@@ -588,9 +649,26 @@ function bootstrap() {
       renderBottomBar();
       if (state.openAnnId === annId) cardController.renderCard();
       if (state.isListOpen && listController) listController.renderListModal();
-      showToast('マーカーのみ削除し、箇所指定付箋として残しました');
+      pushUndo({
+        label: 'マーカー削除を取り消しました',
+        undo: async () => {
+          const idx = state.pageData.annotations.findIndex((a) => a.id === annId);
+          if (idx >= 0) {
+            state.pageData.annotations[idx] = prevSnapshot;
+          } else {
+            state.pageData.annotations.push(prevSnapshot);
+          }
+          if (state.openAnnId === annId && cardController) cardController.renderCard();
+        }
+      });
+      showToast('マーカーのみ削除し、箇所指定付箋として残しました', {
+        actionLabel: '元に戻す',
+        onAction: performLastUndo
+      });
     },
     onDeleteAnnotation: async (annId) => {
+      const removedIdx = state.pageData.annotations.findIndex((a) => a.id === annId);
+      const removedSnapshot = removedIdx >= 0 ? JSON.parse(JSON.stringify(state.pageData.annotations[removedIdx])) : null;
       state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== annId);
       await saveCurrentPage();
       if (state.openAnnId === annId) {
@@ -601,6 +679,18 @@ function bootstrap() {
       renderBottomBar();
       if (state.isListOpen && listController) listController.renderListModal();
 
+      if (removedSnapshot) {
+        pushUndo({
+          label: '削除したマーカーを復元しました',
+          undo: async () => {
+            if (!state.pageData.annotations.some((a) => a.id === removedSnapshot.id)) {
+              const insertAt = Math.min(Math.max(0, removedIdx), state.pageData.annotations.length);
+              state.pageData.annotations.splice(insertAt, 0, removedSnapshot);
+            }
+          }
+        });
+      }
+
       if (remaining.length > 0) {
         popoverController.openPopover(
           remaining[0],
@@ -608,10 +698,16 @@ function bootstrap() {
           state.popoverAnchorPoint.x,
           state.popoverAnchorPoint.y
         );
-        showToast('選択レイヤーを削除しました（下の層は保持）');
+        showToast('選択レイヤーを削除しました（下の層は保持）', removedSnapshot ? {
+          actionLabel: '元に戻す',
+          onAction: performLastUndo
+        } : undefined);
       } else {
         popoverController.closePopover();
-        showToast('マーカーを削除しました');
+        showToast('マーカーを削除しました', removedSnapshot ? {
+          actionLabel: '元に戻す',
+          onAction: performLastUndo
+        } : undefined);
       }
     },
     onQuickMarkSelection: async (range, colorId, openSticky) => {
@@ -641,6 +737,8 @@ function bootstrap() {
     buildInfo,
     onJumpToAnnotation: jumpToAnnotationInPage,
     onDeleteAnnotation: async (annId) => {
+      const removedIdx = state.pageData.annotations.findIndex((a) => a.id === annId);
+      const removedSnapshot = removedIdx >= 0 ? JSON.parse(JSON.stringify(state.pageData.annotations[removedIdx])) : null;
       state.pageData.annotations = state.pageData.annotations.filter((a) => a.id !== annId);
       await saveCurrentPage();
       if (state.openAnnId === annId && cardController) {
@@ -652,7 +750,21 @@ function bootstrap() {
       highlightRenderer.renderHighlightsAndBadges();
       renderBottomBar();
       if (state.isListOpen && listController) listController.renderListModal();
-      showToast('注釈を削除しました');
+      if (removedSnapshot) {
+        pushUndo({
+          label: '削除したメモを復元しました',
+          undo: async () => {
+            if (!state.pageData.annotations.some((a) => a.id === removedSnapshot.id)) {
+              const insertAt = Math.min(Math.max(0, removedIdx), state.pageData.annotations.length);
+              state.pageData.annotations.splice(insertAt, 0, removedSnapshot);
+            }
+          }
+        });
+      }
+      showToast('注釈を削除しました', removedSnapshot ? {
+        actionLabel: '元に戻す',
+        onAction: performLastUndo
+      } : undefined);
     }
   });
 
@@ -764,13 +876,15 @@ function bootstrap() {
   document.addEventListener('keydown', async (e) => {
     if (e.isComposing) return;
     const activeEl = document.activeElement;
-    const inEditable = Boolean(
-      activeEl &&
-        activeEl !== host &&
-        (activeEl.tagName === 'INPUT' ||
-          activeEl.tagName === 'TEXTAREA' ||
-          activeEl.isContentEditable)
-    );
+    const shadowActiveEl = shadow.activeElement;
+    const isEditableEl = (el) =>
+      Boolean(
+        el &&
+          (el.tagName === 'INPUT' ||
+            el.tagName === 'TEXTAREA' ||
+            el.isContentEditable)
+      );
+    const inEditable = (activeEl !== host && isEditableEl(activeEl)) || isEditableEl(shadowActiveEl);
 
     if (e.key === 'Escape') {
       if (state.isStickyPlaceMode) {
@@ -815,6 +929,21 @@ function bootstrap() {
           return;
         }
       }
+    }
+
+    // 記事閲覧中の Ctrl/Cmd + Z：入力欄以外かつ履歴があるときのみ直前のマーカー追加・削除を取り消す
+    if (
+      !inEditable &&
+      !state.openAnnId &&
+      undoStack.length > 0 &&
+      (e.metaKey || e.ctrlKey) &&
+      !e.altKey &&
+      !e.shiftKey &&
+      e.key.toLowerCase() === 'z'
+    ) {
+      e.preventDefault();
+      await performLastUndo();
+      return;
     }
 
     // Alt + M：選択中のテキストを即マーク
