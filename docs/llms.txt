@@ -3,7 +3,7 @@
 > Web記事にマーカーとテキスト・手書き付箋を残せる、無料のブラウザ向けユーザースクリプト（iPhone・iPad Safari / PC Chrome・Edge・Firefox・Mac Safari 対応）。すべてのデータは端末内だけに保存され、外部サーバーへ送信されません。
 
 ## 概要 / Overview
-Site Highlighter is a free, privacy-first web highlighter and floating sticky notes tool (Userscript) inspired by GoodNotes. It works on iPhone & iPad Safari (including Apple Pencil support) as well as desktop browsers (Chrome, Edge, Firefox, Mac Safari). All highlights, text notes, and SVG handwriting sketches stay strictly on the user's device.
+Site Highlighter is a free, privacy-first web highlighter and floating sticky notes tool (Userscript). It works on iPhone & iPad Safari (including Apple Pencil support) as well as desktop browsers (Chrome, Edge, Firefox, Mac Safari). All highlights, text notes, and SVG handwriting sketches stay strictly on the user's device.
 
 ## 主な機能 / Key Features
 - **レイアウトを崩さないマーカー**：CSS Custom Highlight API を利用し、元のWeb記事のレイアウトを壊さずに複数色のマーカーを引けます。

@@ -3,7 +3,7 @@
   "version": "0.2.2",
   "private": true,
   "type": "module",
-  "description": "GoodNotes風 Webマーカー＆正方形フローティング付箋 Userscript",
+  "description": "Web記事にマーカーを引き、テキストや手書きの付箋メモを残せるツール (Userscript)",
   "scripts": {
     "build": "node scripts/build.mjs",
     "release": "node scripts/build.mjs --bump=patch"

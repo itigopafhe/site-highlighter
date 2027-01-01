@@ -1,5 +1,5 @@
 // ==UserScript==
-// @name         GoodNotes風 Webマーカー＆正方形付箋
+// @name         Site Highlighter
 // @namespace    gn-web-sticky
 // @version      0.2.2
 // @author       itigopafhe
@@ -22,7 +22,7 @@
   'use strict';
 
   const __GN_VERSION__ = "0.2.2";
-  const __GN_BUILD_TIME__ = "2027-01-01 18:17 JST";
+  const __GN_BUILD_TIME__ = "2027-01-01 18:18 JST";
 
   // --- src/constants.js ---
   // =========================================================
@@ -6064,7 +6064,7 @@
     const fab = document.createElement('button');
     fab.className = 'gn-fab';
     fab.textContent = 'ノート';
-    fab.title = 'GoodNotes風ノート v' + buildInfo.version;
+    fab.title = 'Site Highlighter v' + buildInfo.version;
     shadow.appendChild(fab);
   
     let fabDragStartY = 0;

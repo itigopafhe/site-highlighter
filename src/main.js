@@ -215,7 +215,7 @@ function bootstrap() {
   const fab = document.createElement('button');
   fab.className = 'gn-fab';
   fab.textContent = 'ノート';
-  fab.title = 'GoodNotes風ノート v' + buildInfo.version;
+  fab.title = 'Site Highlighter v' + buildInfo.version;
   shadow.appendChild(fab);
 
   let fabDragStartY = 0;

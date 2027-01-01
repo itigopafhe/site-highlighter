@@ -3,7 +3,7 @@
 **Site Highlighter** は、読んでいるWeb記事にレイアウトを崩さずマーカーを引き、テキストメモや手書きメモの付箋を貼れる無料のユーザースクリプトです。  
 **iPhone・iPad（Safari / Apple Pencil）** と **PC（Chrome / Edge / Firefox / Mac Safari）** の両方に対応し、データはすべて端末内だけに保存されます。
 
-> A free, privacy-first, GoodNotes-style web highlighter and floating sticky notes tool (text + SVG handwriting) for iPhone/iPad Safari and desktop browsers (Chrome, Edge, Firefox, Mac Safari). Zero external dependencies; all notes stay strictly on your device.
+> A free, privacy-first web highlighter and floating sticky notes tool (text + SVG handwriting) for iPhone/iPad Safari and desktop browsers (Chrome, Edge, Firefox, Mac Safari). Zero external dependencies; all notes stay strictly on your device.
 
 ## 公開ページ / Links
 
