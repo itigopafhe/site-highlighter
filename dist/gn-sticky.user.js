@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Site Highlighter
 // @namespace    gn-web-sticky
-// @version      0.2.2
+// @version      0.2.3
 // @author       itigopafhe
 // @description  Web記事にマーカーを引き、テキストや手書きの付箋メモを残せるツール
 // @icon         https://itigopafhe.github.io/site-highlighter/apple-touch-icon.png
@@ -21,8 +21,8 @@
 (() => {
   'use strict';
 
-  const __GN_VERSION__ = "0.2.2";
-  const __GN_BUILD_TIME__ = "2027-01-01 18:38 JST";
+  const __GN_VERSION__ = "0.2.3";
+  const __GN_BUILD_TIME__ = "2027-01-01 18:41 JST";
 
   // --- src/constants.js ---
   // =========================================================
