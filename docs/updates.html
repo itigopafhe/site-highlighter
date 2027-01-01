@@ -271,6 +271,19 @@
       font-size: 12px;
       color: var(--muted);
     }
+    .gform-wrap {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+      background: #FFFFFF;
+      margin-top: 12px;
+    }
+    .gform-frame {
+      display: block;
+      width: 100%;
+      height: 760px;
+      border: 0;
+    }
     footer a {
       color: var(--muted);
     }
@@ -389,39 +402,20 @@
 
     <section id="feedback" class="card" aria-label="ご意見・不具合報告フォーム">
       <h2>ご要望・不具合報告</h2>
-      <p class="muted" style="margin-bottom:14px;">
-        送信ボタンを押すと、入力内容が反映された GitHub Issue の作成画面が新しいタブで開きます（個人情報や秘密情報は入力しないでください）。
+      <p class="muted" style="margin-bottom:12px;">
+        機能のリクエストや不具合は下のフォームからお送りいただけます（ログイン不要・匿名で送信できます。個人情報や秘密情報は入力しないでください）。
       </p>
-      <form id="feedback-form" class="form-grid">
-        <div class="field">
-          <label for="fb-category">種別</label>
-          <select id="fb-category">
-            <option value="機能リクエスト">機能リクエスト・改善案</option>
-            <option value="不具合報告">不具合報告</option>
-            <option value="使い方・その他">使い方・その他</option>
-          </select>
-        </div>
-        <div class="field">
-          <label for="fb-title">件名</label>
-          <input id="fb-title" type="text" placeholder="例：ダークモードに対応してほしい" required />
-        </div>
-        <div class="field">
-          <label for="fb-device">ご利用環境（任意）</label>
-          <input id="fb-device" type="text" placeholder="例：Windows Chrome / Tampermonkey、iPhone Safari / Userscripts" />
-        </div>
-        <div class="field">
-          <label for="fb-body">詳細</label>
-          <textarea id="fb-body" placeholder="具体的に実現したいこと、または発生した状況をご記入ください。" required></textarea>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
-          <button type="submit" class="btn primary">内容を確認して送信画面を開く</button>
-          <button type="button" id="fb-copy-btn" class="btn">内容をコピー</button>
-          <span id="fb-status" class="form-status"></span>
-        </div>
-        <div class="note-box">
-          GitHub アカウントをお持ちでない方からの受付用フォーム（Google フォーム等）を後日追加する場合は、このページのリンク先を差し替えるだけで対応できます。
-        </div>
-      </form>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;">
+        <a href="https://docs.google.com/forms/d/e/1FAIpQLScw2dezc_clnLNdtXQhzRDSE0hI_n_QWpmKwLubkTOTVaIjcg/viewform" target="_blank" rel="noopener noreferrer" class="btn primary">新しいタブでフォームを開く</a>
+      </div>
+      <div class="gform-wrap">
+        <iframe
+          class="gform-frame"
+          src="https://docs.google.com/forms/d/e/1FAIpQLScw2dezc_clnLNdtXQhzRDSE0hI_n_QWpmKwLubkTOTVaIjcg/viewform?embedded=true"
+          title="Site Highlighter ご要望・不具合報告フォーム"
+          loading="lazy"
+        >フォームを読み込み中…</iframe>
+      </div>
     </section>
 
     <footer>
@@ -434,54 +428,5 @@
     </footer>
   </main>
 
-  <script>
-    (function () {
-      const form = document.getElementById('feedback-form');
-      const copyBtn = document.getElementById('fb-copy-btn');
-      const statusEl = document.getElementById('fb-status');
-
-      function buildIssueData() {
-        const category = document.getElementById('fb-category').value;
-        const rawTitle = document.getElementById('fb-title').value.trim();
-        const device = document.getElementById('fb-device').value.trim();
-        const detail = document.getElementById('fb-body').value.trim();
-        const title = '[' + category + '] ' + rawTitle;
-        const lines = [
-          '### 種別',
-          category,
-          '',
-          '### 利用環境',
-          device || '未記入',
-          '',
-          '### 詳細',
-          detail
-        ];
-        return { title, body: lines.join('\n') };
-      }
-
-      form.addEventListener('submit', function (e) {
-        e.preventDefault();
-        const { title, body } = buildIssueData();
-        const url =
-          'https://github.com/itigopafhe/site-highlighter/issues/new?title=' +
-          encodeURIComponent(title) +
-          '&body=' +
-          encodeURIComponent(body);
-        window.open(url, '_blank', 'noopener,noreferrer');
-        statusEl.textContent = '送信画面を新しいタブで開きました。';
-      });
-
-      copyBtn.addEventListener('click', async function () {
-        const { title, body } = buildIssueData();
-        const text = title + '\n\n' + body;
-        try {
-          await navigator.clipboard.writeText(text);
-          statusEl.textContent = '内容をコピーしました。';
-        } catch {
-          statusEl.textContent = 'コピーに失敗しました。手動で選択してください。';
-        }
-      });
-    })();
-  </script>
 </body>
 </html>
