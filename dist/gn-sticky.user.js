@@ -2,7 +2,9 @@
 // @name         GoodNotes風 Webマーカー＆正方形付箋
 // @namespace    gn-web-sticky
 // @version      0.2.2
-// @description  独立レイヤーハイライトと回転なし即時切替の正方形フローティング付箋 (build: 2027-01-01 16:44 JST)
+// @author       itigopafhe
+// @description  Web記事にマーカーを引き、テキストや手書きの付箋メモを残せるツール
+// @icon         https://itigopafhe.github.io/site-highlighter/apple-touch-icon.png
 // @match        https://itigopafhe.github.io/*
 // @match        https://*/*
 // @match        http://*/*
@@ -20,7 +22,7 @@
   'use strict';
 
   const __GN_VERSION__ = "0.2.2";
-  const __GN_BUILD_TIME__ = "2027-01-01 16:44 JST";
+  const __GN_BUILD_TIME__ = "2027-01-01 18:17 JST";
 
   // --- src/constants.js ---
   // =========================================================
