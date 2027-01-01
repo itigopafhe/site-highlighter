@@ -211,11 +211,67 @@ function bootstrap() {
     }
   }
 
-  // フローティング起動ボタン（ラベルはツール中立の「ノート」、上下ドラッグ退避対応）
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function createBarIcon(type, size = 15) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('width', String(size));
+    svg.setAttribute('height', String(size));
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('stroke-linejoin', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const paths = {
+      highlighter: [
+        'm9 11-6 6v3h9l3-3',
+        'm22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4'
+      ],
+      trace: [
+        'M3 17c3.333-3.333 5-6 5-8 0-3-1-3-2-3s-2.032 1.085-2 3c.034 2.048 1.658 4.877 2.5 6 .842 1.123 1.5 2 3.5 2 2 0 2.5-2 4-2s2 2 4 2 2-1.5 3-3'
+      ],
+      sticky: [
+        'M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z',
+        'M15 3v4a2 2 0 0 0 2 2h4'
+      ],
+      list: [
+        'M8 6h13',
+        'M8 12h13',
+        'M8 18h13',
+        'M3 6h.01',
+        'M3 12h.01',
+        'M3 18h.01'
+      ],
+      close: [
+        'M18 6 6 18',
+        'M6 6 18 18'
+      ]
+    }[type] || [];
+    for (const d of paths) {
+      const p = document.createElementNS(SVG_NS, 'path');
+      p.setAttribute('d', d);
+      svg.appendChild(p);
+    }
+    return svg;
+  }
+
+  // フローティング起動ボタン（モノトーン蛍光ペンSVGアイコン、上下ドラッグ退避対応）
   const fab = document.createElement('button');
   fab.className = 'gn-fab';
-  fab.textContent = 'ノート';
   fab.title = 'Site Highlighter v' + buildInfo.version;
+  function updateFabAppearance() {
+    fab.textContent = '';
+    fab.appendChild(createBarIcon(state.isBarOpen ? 'close' : 'highlighter', 19));
+    fab.classList.toggle('open', state.isBarOpen);
+    fab.setAttribute('aria-label', state.isBarOpen ? 'ツールバーを閉じる' : 'Site Highlighter を開く');
+  }
+  function setBarOpen(open) {
+    state.isBarOpen = !!open;
+    bottomBar.classList.toggle('open', state.isBarOpen);
+    updateFabAppearance();
+  }
+  updateFabAppearance();
   shadow.appendChild(fab);
 
   let fabDragStartY = 0;
@@ -242,8 +298,7 @@ function bootstrap() {
       fab.releasePointerCapture(e.pointerId);
     }
     if (!fabMoved) {
-      state.isBarOpen = !state.isBarOpen;
-      bottomBar.classList.toggle('open', state.isBarOpen);
+      setBarOpen(!state.isBarOpen);
     }
   });
 
@@ -296,23 +351,24 @@ function bootstrap() {
     state.cachedSelectionAt = 0;
   }
 
+  function makeBarSep() {
+    const sep = document.createElement('span');
+    sep.className = 'gn-bar-sep';
+    sep.setAttribute('aria-hidden', 'true');
+    return sep;
+  }
+
   function renderBottomBar() {
     bottomBar.textContent = '';
 
-    // --- 区画1：マーカー ---
-    const markerSec = document.createElement('div');
-    markerSec.className = 'gn-bar-section';
-
-    const markerLbl = document.createElement('span');
-    markerLbl.className = 'gn-bar-sec-label';
-    markerLbl.textContent = 'マーカー';
-    markerSec.appendChild(markerLbl);
-
+    // --- グループ1：マーカー色 ---
+    const colorGroup = document.createElement('div');
+    colorGroup.className = 'gn-bar-group';
     for (const col of state.meta.highlightPalette) {
       const dot = document.createElement('button');
       dot.className = 'gn-color-dot' + (state.activeColorId === col.id ? ' active' : '');
       dot.style.backgroundColor = col.hex;
-      dot.title = col.label;
+      dot.title = 'マーカー色：' + col.label;
       dot.setAttribute('aria-label', 'マーカー色：' + col.label);
       dot.addEventListener('pointerdown', (e) => e.preventDefault());
       dot.addEventListener('click', () => {
@@ -321,12 +377,22 @@ function bootstrap() {
         highlightRenderer.renderHighlightsAndBadges();
         showToast('マーカー色：' + col.label);
       });
-      markerSec.appendChild(dot);
+      colorGroup.appendChild(dot);
     }
+    bottomBar.appendChild(colorGroup);
+    bottomBar.appendChild(makeBarSep());
+
+    // --- グループ2：なぞる / マーク / 付箋 ---
+    const actionGroup = document.createElement('div');
+    actionGroup.className = 'gn-bar-group';
 
     const traceBtn = document.createElement('button');
     traceBtn.className = 'gn-bar-btn' + (state.isTraceMode ? ' active' : '');
-    traceBtn.textContent = state.isTraceMode ? 'なぞり中' : '指なぞり';
+    traceBtn.title = '指やペンでなぞってマーカーを引く';
+    traceBtn.appendChild(createBarIcon('trace', 15));
+    const traceLbl = document.createElement('span');
+    traceLbl.textContent = state.isTraceMode ? 'なぞり中' : 'なぞる';
+    traceBtn.appendChild(traceLbl);
     traceBtn.addEventListener('pointerdown', (e) => e.preventDefault());
     traceBtn.addEventListener('click', () => {
       state.isTraceMode = !state.isTraceMode;
@@ -335,13 +401,17 @@ function bootstrap() {
       }
       fab.classList.toggle('tracing', state.isTraceMode);
       renderBottomBar();
-      showToast(state.isTraceMode ? '指なぞりモード ON' : '指なぞりモード OFF');
+      showToast(state.isTraceMode ? 'なぞりモード ON' : 'なぞりモード OFF');
     });
-    markerSec.appendChild(traceBtn);
+    actionGroup.appendChild(traceBtn);
 
     const selBtn = document.createElement('button');
     selBtn.className = 'gn-bar-btn';
-    selBtn.textContent = '選択をマーク';
+    selBtn.title = '選択中の文章をマーク (Alt + M)';
+    selBtn.appendChild(createBarIcon('highlighter', 15));
+    const selLbl = document.createElement('span');
+    selLbl.textContent = 'マーク';
+    selBtn.appendChild(selLbl);
     selBtn.addEventListener('pointerdown', (e) => {
       e.preventDefault();
     });
@@ -355,40 +425,56 @@ function bootstrap() {
       clearSelectionCache();
       if (sel) sel.removeAllRanges();
     });
-    markerSec.appendChild(selBtn);
-
-    bottomBar.appendChild(markerSec);
-
-    // --- 区画2：付箋 ---
-    const stickySec = document.createElement('div');
-    stickySec.className = 'gn-bar-section';
+    actionGroup.appendChild(selBtn);
 
     const stickyBtn = document.createElement('button');
     stickyBtn.className = 'gn-bar-btn' + (state.isStickyPlaceMode ? ' placing' : '');
-    stickyBtn.textContent = state.isStickyPlaceMode ? '貼る位置を選択中' : '付箋を貼る';
+    stickyBtn.title = '段落を選んで付箋を貼る';
+    stickyBtn.appendChild(createBarIcon('sticky', 15));
+    const stickyLbl = document.createElement('span');
+    stickyLbl.textContent = state.isStickyPlaceMode ? '配置中' : '付箋';
+    stickyBtn.appendChild(stickyLbl);
     stickyBtn.addEventListener('pointerdown', (e) => e.preventDefault());
     stickyBtn.addEventListener('click', () => {
       setStickyPlaceMode(!state.isStickyPlaceMode);
     });
-    stickySec.appendChild(stickyBtn);
+    actionGroup.appendChild(stickyBtn);
 
-    bottomBar.appendChild(stickySec);
+    bottomBar.appendChild(actionGroup);
+    bottomBar.appendChild(makeBarSep());
 
-    // --- 区画3：一覧 ---
-    const listSec = document.createElement('div');
-    listSec.className = 'gn-bar-section';
+    // --- グループ3：一覧（リストアイコン＋件数バッジ）＆ 閉じる ---
+    const utilGroup = document.createElement('div');
+    utilGroup.className = 'gn-bar-group';
 
     const listBtn = document.createElement('button');
     listBtn.className = 'gn-bar-btn';
-    listBtn.textContent = '一覧(' + (state.pageData ? state.pageData.annotations.length : 0) + ')';
+    listBtn.title = 'このページのメモ一覧';
+    listBtn.setAttribute('aria-label', 'このページのメモ一覧');
+    listBtn.appendChild(createBarIcon('list', 15));
+    const countBadge = document.createElement('span');
+    countBadge.className = 'gn-bar-count';
+    countBadge.textContent = String(state.pageData ? state.pageData.annotations.length : 0);
+    listBtn.appendChild(countBadge);
     listBtn.addEventListener('pointerdown', (e) => e.preventDefault());
     listBtn.addEventListener('click', () => {
       if (popoverController) popoverController.closePopover();
       if (listController) listController.toggleListModal();
     });
-    listSec.appendChild(listBtn);
+    utilGroup.appendChild(listBtn);
 
-    bottomBar.appendChild(listSec);
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'gn-bar-btn gn-bar-close';
+    closeBtn.title = 'ツールバーを閉じる';
+    closeBtn.setAttribute('aria-label', 'ツールバーを閉じる');
+    closeBtn.appendChild(createBarIcon('close', 14));
+    closeBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+    closeBtn.addEventListener('click', () => {
+      setBarOpen(false);
+    });
+    utilGroup.appendChild(closeBtn);
+
+    bottomBar.appendChild(utilGroup);
   }
 
   // マーカー単体作成（note: null）

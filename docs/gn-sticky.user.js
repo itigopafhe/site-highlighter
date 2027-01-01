@@ -22,7 +22,7 @@
   'use strict';
 
   const __GN_VERSION__ = "0.2.2";
-  const __GN_BUILD_TIME__ = "2027-01-01 18:18 JST";
+  const __GN_BUILD_TIME__ = "2027-01-01 18:35 JST";
 
   // --- src/constants.js ---
   // =========================================================
@@ -1002,18 +1002,19 @@
     }
     .gn-fab {
       position: fixed;
-      right: 12px;
+      right: 14px;
       top: 46%;
       z-index: 2147483100;
-      width: 48px;
-      height: 48px;
+      width: 44px;
+      height: 44px;
       border-radius: 50%;
-      border: 1px solid rgba(0,0,0,0.18);
-      background: #1f2937;
-      color: #fff;
-      font-size: 12px;
-      font-weight: 700;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.28);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(24, 24, 27, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: #f4f4f5;
+      padding: 0;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.24), 0 1px 4px rgba(0, 0, 0, 0.16);
       cursor: pointer;
       display: flex;
       align-items: center;
@@ -1021,85 +1022,147 @@
       touch-action: none;
       user-select: none;
       -webkit-user-select: none;
+      transition: background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+    }
+    .gn-fab:hover {
+      background: rgba(24, 24, 27, 0.96);
+      transform: translateY(-1px);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3), 0 2px 6px rgba(0, 0, 0, 0.18);
+    }
+    .gn-fab.open {
+      background: rgba(39, 39, 42, 0.94);
     }
     .gn-fab.tracing {
       background: #dc2626;
-      box-shadow: 0 0 0 4px rgba(220,38,38,0.28);
+      border-color: rgba(254, 202, 202, 0.4);
+      box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.28);
     }
     .gn-fab.placing {
       background: #2563eb;
-      box-shadow: 0 0 0 4px rgba(37,99,235,0.28);
+      border-color: rgba(191, 219, 254, 0.4);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.28);
     }
-    /* 下部ツールバー：マーカー / 付箋 / 一覧 の3区画 */
+    /* 下部ツールバー：1行フローティング・ガラスドック */
     .gn-bottom-bar {
       position: fixed;
       left: 50%;
-      bottom: 14px;
+      bottom: 16px;
       transform: translateX(-50%);
       z-index: 2147483100;
       display: none;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       align-items: center;
-      justify-content: center;
-      gap: 8px;
+      gap: 6px;
       max-width: calc(100vw - 16px);
-      padding: 8px 10px;
-      border-radius: 14px;
-      background: rgba(24, 24, 27, 0.95);
-      color: #fff;
-      box-shadow: 0 8px 24px rgba(0,0,0,0.34);
+      overflow-x: auto;
+      scrollbar-width: none;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(24, 24, 27, 0.86);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      color: #f4f4f5;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.34), 0 2px 8px rgba(0, 0, 0, 0.2);
+    }
+    .gn-bottom-bar::-webkit-scrollbar {
+      display: none;
     }
     .gn-bottom-bar.open {
       display: flex;
     }
-    .gn-bar-section {
+    .gn-bar-group {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 3px 6px;
-      border-radius: 10px;
-      background: rgba(255,255,255,0.07);
+      gap: 4px;
+      flex-shrink: 0;
     }
-    .gn-bar-sec-label {
-      font-size: 10px;
-      font-weight: 700;
-      color: #9ca3af;
-      letter-spacing: 0.02em;
-      user-select: none;
-      -webkit-user-select: none;
+    .gn-bar-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.14);
+      margin: 0 2px;
+      flex-shrink: 0;
     }
     .gn-color-dot {
-      width: 22px;
-      height: 22px;
+      width: 20px;
+      height: 20px;
       border-radius: 50%;
-      border: 2px solid rgba(255,255,255,0.45);
+      border: 1.5px solid rgba(255, 255, 255, 0.35);
       cursor: pointer;
       padding: 0;
+      margin: 0 2px;
+      flex-shrink: 0;
+      transition: transform 0.14s ease, box-shadow 0.14s ease, border-color 0.14s ease;
+    }
+    .gn-color-dot:hover {
+      transform: scale(1.12);
+      border-color: rgba(255, 255, 255, 0.8);
     }
     .gn-color-dot.active {
       border-color: #fff;
-      box-shadow: 0 0 0 2px #3b82f6;
+      transform: scale(1.08);
+      box-shadow: 0 0 0 2px rgba(24, 24, 27, 0.92), 0 0 0 3.5px #ffffff;
     }
     .gn-bar-btn {
-      border: 1px solid rgba(255,255,255,0.25);
-      background: rgba(255,255,255,0.12);
-      color: #fff;
-      border-radius: 8px;
-      padding: 5px 9px;
-      font-size: 11.5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      height: 32px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: #e4e4e7;
+      border-radius: 999px;
+      padding: 0 10px;
+      font-size: 12px;
       font-weight: 600;
       cursor: pointer;
       user-select: none;
       -webkit-user-select: none;
       white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+    .gn-bar-btn:hover {
+      background: rgba(255, 255, 255, 0.11);
+      color: #ffffff;
+    }
+    .gn-bar-btn svg {
+      flex-shrink: 0;
     }
     .gn-bar-btn.active {
       background: #dc2626;
-      border-color: #f87171;
+      border-color: rgba(254, 202, 202, 0.35);
+      color: #ffffff;
     }
     .gn-bar-btn.placing {
       background: #2563eb;
-      border-color: #60a5fa;
+      border-color: rgba(191, 219, 254, 0.35);
+      color: #ffffff;
+    }
+    .gn-bar-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.14);
+      color: #fafafa;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .gn-bar-close {
+      width: 30px;
+      height: 30px;
+      padding: 0;
+      color: #a1a1aa;
+    }
+    .gn-bar-close:hover {
+      color: #ffffff;
     }
     /* マーカータップ時の1行ミニポップオーバー */
     .gn-popover {
@@ -6060,11 +6123,67 @@
       }
     }
   
-    // フローティング起動ボタン（ラベルはツール中立の「ノート」、上下ドラッグ退避対応）
+    const SVG_NS = 'http://www.w3.org/2000/svg';
+    function createBarIcon(type, size = 15) {
+      const svg = document.createElementNS(SVG_NS, 'svg');
+      svg.setAttribute('width', String(size));
+      svg.setAttribute('height', String(size));
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      const paths = {
+        highlighter: [
+          'm9 11-6 6v3h9l3-3',
+          'm22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4'
+        ],
+        trace: [
+          'M3 17c3.333-3.333 5-6 5-8 0-3-1-3-2-3s-2.032 1.085-2 3c.034 2.048 1.658 4.877 2.5 6 .842 1.123 1.5 2 3.5 2 2 0 2.5-2 4-2s2 2 4 2 2-1.5 3-3'
+        ],
+        sticky: [
+          'M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z',
+          'M15 3v4a2 2 0 0 0 2 2h4'
+        ],
+        list: [
+          'M8 6h13',
+          'M8 12h13',
+          'M8 18h13',
+          'M3 6h.01',
+          'M3 12h.01',
+          'M3 18h.01'
+        ],
+        close: [
+          'M18 6 6 18',
+          'M6 6 18 18'
+        ]
+      }[type] || [];
+      for (const d of paths) {
+        const p = document.createElementNS(SVG_NS, 'path');
+        p.setAttribute('d', d);
+        svg.appendChild(p);
+      }
+      return svg;
+    }
+  
+    // フローティング起動ボタン（モノトーン蛍光ペンSVGアイコン、上下ドラッグ退避対応）
     const fab = document.createElement('button');
     fab.className = 'gn-fab';
-    fab.textContent = 'ノート';
     fab.title = 'Site Highlighter v' + buildInfo.version;
+    function updateFabAppearance() {
+      fab.textContent = '';
+      fab.appendChild(createBarIcon(state.isBarOpen ? 'close' : 'highlighter', 19));
+      fab.classList.toggle('open', state.isBarOpen);
+      fab.setAttribute('aria-label', state.isBarOpen ? 'ツールバーを閉じる' : 'Site Highlighter を開く');
+    }
+    function setBarOpen(open) {
+      state.isBarOpen = !!open;
+      bottomBar.classList.toggle('open', state.isBarOpen);
+      updateFabAppearance();
+    }
+    updateFabAppearance();
     shadow.appendChild(fab);
   
     let fabDragStartY = 0;
@@ -6091,8 +6210,7 @@
         fab.releasePointerCapture(e.pointerId);
       }
       if (!fabMoved) {
-        state.isBarOpen = !state.isBarOpen;
-        bottomBar.classList.toggle('open', state.isBarOpen);
+        setBarOpen(!state.isBarOpen);
       }
     });
   
@@ -6145,23 +6263,24 @@
       state.cachedSelectionAt = 0;
     }
   
+    function makeBarSep() {
+      const sep = document.createElement('span');
+      sep.className = 'gn-bar-sep';
+      sep.setAttribute('aria-hidden', 'true');
+      return sep;
+    }
+  
     function renderBottomBar() {
       bottomBar.textContent = '';
   
-      // --- 区画1：マーカー ---
-      const markerSec = document.createElement('div');
-      markerSec.className = 'gn-bar-section';
-  
-      const markerLbl = document.createElement('span');
-      markerLbl.className = 'gn-bar-sec-label';
-      markerLbl.textContent = 'マーカー';
-      markerSec.appendChild(markerLbl);
-  
+      // --- グループ1：マーカー色 ---
+      const colorGroup = document.createElement('div');
+      colorGroup.className = 'gn-bar-group';
       for (const col of state.meta.highlightPalette) {
         const dot = document.createElement('button');
         dot.className = 'gn-color-dot' + (state.activeColorId === col.id ? ' active' : '');
         dot.style.backgroundColor = col.hex;
-        dot.title = col.label;
+        dot.title = 'マーカー色：' + col.label;
         dot.setAttribute('aria-label', 'マーカー色：' + col.label);
         dot.addEventListener('pointerdown', (e) => e.preventDefault());
         dot.addEventListener('click', () => {
@@ -6170,12 +6289,22 @@
           highlightRenderer.renderHighlightsAndBadges();
           showToast('マーカー色：' + col.label);
         });
-        markerSec.appendChild(dot);
+        colorGroup.appendChild(dot);
       }
+      bottomBar.appendChild(colorGroup);
+      bottomBar.appendChild(makeBarSep());
+  
+      // --- グループ2：なぞる / マーク / 付箋 ---
+      const actionGroup = document.createElement('div');
+      actionGroup.className = 'gn-bar-group';
   
       const traceBtn = document.createElement('button');
       traceBtn.className = 'gn-bar-btn' + (state.isTraceMode ? ' active' : '');
-      traceBtn.textContent = state.isTraceMode ? 'なぞり中' : '指なぞり';
+      traceBtn.title = '指やペンでなぞってマーカーを引く';
+      traceBtn.appendChild(createBarIcon('trace', 15));
+      const traceLbl = document.createElement('span');
+      traceLbl.textContent = state.isTraceMode ? 'なぞり中' : 'なぞる';
+      traceBtn.appendChild(traceLbl);
       traceBtn.addEventListener('pointerdown', (e) => e.preventDefault());
       traceBtn.addEventListener('click', () => {
         state.isTraceMode = !state.isTraceMode;
@@ -6184,13 +6313,17 @@
         }
         fab.classList.toggle('tracing', state.isTraceMode);
         renderBottomBar();
-        showToast(state.isTraceMode ? '指なぞりモード ON' : '指なぞりモード OFF');
+        showToast(state.isTraceMode ? 'なぞりモード ON' : 'なぞりモード OFF');
       });
-      markerSec.appendChild(traceBtn);
+      actionGroup.appendChild(traceBtn);
   
       const selBtn = document.createElement('button');
       selBtn.className = 'gn-bar-btn';
-      selBtn.textContent = '選択をマーク';
+      selBtn.title = '選択中の文章をマーク (Alt + M)';
+      selBtn.appendChild(createBarIcon('highlighter', 15));
+      const selLbl = document.createElement('span');
+      selLbl.textContent = 'マーク';
+      selBtn.appendChild(selLbl);
       selBtn.addEventListener('pointerdown', (e) => {
         e.preventDefault();
       });
@@ -6204,40 +6337,56 @@
         clearSelectionCache();
         if (sel) sel.removeAllRanges();
       });
-      markerSec.appendChild(selBtn);
-  
-      bottomBar.appendChild(markerSec);
-  
-      // --- 区画2：付箋 ---
-      const stickySec = document.createElement('div');
-      stickySec.className = 'gn-bar-section';
+      actionGroup.appendChild(selBtn);
   
       const stickyBtn = document.createElement('button');
       stickyBtn.className = 'gn-bar-btn' + (state.isStickyPlaceMode ? ' placing' : '');
-      stickyBtn.textContent = state.isStickyPlaceMode ? '貼る位置を選択中' : '付箋を貼る';
+      stickyBtn.title = '段落を選んで付箋を貼る';
+      stickyBtn.appendChild(createBarIcon('sticky', 15));
+      const stickyLbl = document.createElement('span');
+      stickyLbl.textContent = state.isStickyPlaceMode ? '配置中' : '付箋';
+      stickyBtn.appendChild(stickyLbl);
       stickyBtn.addEventListener('pointerdown', (e) => e.preventDefault());
       stickyBtn.addEventListener('click', () => {
         setStickyPlaceMode(!state.isStickyPlaceMode);
       });
-      stickySec.appendChild(stickyBtn);
+      actionGroup.appendChild(stickyBtn);
   
-      bottomBar.appendChild(stickySec);
+      bottomBar.appendChild(actionGroup);
+      bottomBar.appendChild(makeBarSep());
   
-      // --- 区画3：一覧 ---
-      const listSec = document.createElement('div');
-      listSec.className = 'gn-bar-section';
+      // --- グループ3：一覧（リストアイコン＋件数バッジ）＆ 閉じる ---
+      const utilGroup = document.createElement('div');
+      utilGroup.className = 'gn-bar-group';
   
       const listBtn = document.createElement('button');
       listBtn.className = 'gn-bar-btn';
-      listBtn.textContent = '一覧(' + (state.pageData ? state.pageData.annotations.length : 0) + ')';
+      listBtn.title = 'このページのメモ一覧';
+      listBtn.setAttribute('aria-label', 'このページのメモ一覧');
+      listBtn.appendChild(createBarIcon('list', 15));
+      const countBadge = document.createElement('span');
+      countBadge.className = 'gn-bar-count';
+      countBadge.textContent = String(state.pageData ? state.pageData.annotations.length : 0);
+      listBtn.appendChild(countBadge);
       listBtn.addEventListener('pointerdown', (e) => e.preventDefault());
       listBtn.addEventListener('click', () => {
         if (popoverController) popoverController.closePopover();
         if (listController) listController.toggleListModal();
       });
-      listSec.appendChild(listBtn);
+      utilGroup.appendChild(listBtn);
   
-      bottomBar.appendChild(listSec);
+      const closeBtn = document.createElement('button');
+      closeBtn.className = 'gn-bar-btn gn-bar-close';
+      closeBtn.title = 'ツールバーを閉じる';
+      closeBtn.setAttribute('aria-label', 'ツールバーを閉じる');
+      closeBtn.appendChild(createBarIcon('close', 14));
+      closeBtn.addEventListener('pointerdown', (e) => e.preventDefault());
+      closeBtn.addEventListener('click', () => {
+        setBarOpen(false);
+      });
+      utilGroup.appendChild(closeBtn);
+  
+      bottomBar.appendChild(utilGroup);
     }
   
     // マーカー単体作成（note: null）
