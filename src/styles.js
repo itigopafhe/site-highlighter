@@ -278,9 +278,6 @@ export const UI_STYLES = `
   .gn-card.open {
     display: flex;
   }
-  .gn-card.expanded {
-    width: 480px;
-  }
   .gn-card-header {
     display: flex;
     align-items: center;
@@ -942,7 +939,7 @@ export const UI_STYLES = `
   }
   .gn-edit-fab {
     position: absolute;
-    right: 10px;
+    right: 26px;
     bottom: 10px;
     z-index: 10;
     border: 1px solid rgba(0,0,0,0.18);
@@ -995,27 +992,62 @@ export const UI_STYLES = `
     background: #fff;
     color: #111;
     border-radius: 6px;
-    padding: 3px 6px;
+    padding: 3px 7px;
+    height: 26px;
     font-size: 11px;
     font-weight: 600;
     cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
   }
   .gn-hw-btn.active {
     background: #111827;
     color: #fff;
     border-color: #111827;
   }
-  .gn-hw-swatch {
-    width: 18px;
-    height: 18px;
-    border-radius: 50%;
-    border: 2px solid #d1d5db;
-    cursor: pointer;
+  .gn-hw-icon-btn {
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #374151;
+    border-radius: 6px;
+    width: 28px;
+    height: 26px;
     padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
   }
-  .gn-hw-swatch.active {
-    border-color: #2563eb;
-    transform: scale(1.12);
+  .gn-hw-icon-btn.active {
+    background: #111827;
+    color: #fff;
+    border-color: #111827;
+  }
+  .gn-hw-icon-btn:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+  .gn-card-resize-handle {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 22px;
+    height: 22px;
+    z-index: 15;
+    cursor: nwse-resize;
+    touch-action: none;
+    display: flex;
+    align-items: flex-end;
+    justify-content: flex-end;
+    padding: 3px;
+    color: rgba(17, 24, 39, 0.38);
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .gn-card-resize-handle:hover {
+    color: rgba(17, 24, 39, 0.72);
   }
   /* 記事側軽量モーダル */
   .gn-list-modal {

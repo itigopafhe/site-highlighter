@@ -678,12 +678,240 @@
     undoStack: [],
     redoStack: [],
     tool: 'pen',
-    color: '#1E293B',
-    width: 3,
+    color: '#1F2937',
+    width: 4,
+    activeColorSlot: 0,
+    colorOverlayMode: null,
     isDown: false,
     activeStroke: null,
     activePathEl: null
   };
+
+  const MGR_MATRIX_HUES = [null, 0, 22, 42, 60, 105, 145, 185, 212, 240, 275, 320];
+  const MGR_MATRIX_LIGHTS = [18, 30, 42, 52, 62, 74, 85];
+
+  function mgrHslToHex(h, s, l) {
+    const sn = s / 100;
+    const ln = l / 100;
+    const k = (n) => (n + h / 30) % 12;
+    const a = sn * Math.min(ln, 1 - ln);
+    const f = (n) => ln - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1)));
+    return '#' + [f(0), f(8), f(4)].map((x) => Math.round(x * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+  }
+
+  function isDarkHex(hex) {
+    const c = normalizeHexColor(hex, '#1F2937').slice(1);
+    return 0.299 * parseInt(c.slice(0, 2), 16) + 0.587 * parseInt(c.slice(2, 4), 16) + 0.114 * parseInt(c.slice(4, 6), 16) < 150;
+  }
+
+  function getMgrPenQuickColors() {
+    const arr = state.meta && state.meta.settings && state.meta.settings.penQuickColors;
+    return Array.isArray(arr) && arr.length > 0 ? arr : [...DEFAULT_META.settings.penQuickColors];
+  }
+
+  function getMgrPenColorPresets() {
+    const arr = state.meta && state.meta.settings && state.meta.settings.penColorPresets;
+    return Array.isArray(arr) && arr.length > 0 ? arr : [...DEFAULT_META.settings.penColorPresets];
+  }
+
+  function closeMgrColorOverlay() {
+    hwEditor.colorOverlayMode = null;
+    const el = document.getElementById('hw-color-overlay');
+    if (el) {
+      el.classList.add('hidden');
+      el.textContent = '';
+    }
+  }
+
+  function openMgrColorPresets() {
+    const el = document.getElementById('hw-color-overlay');
+    if (!el) return;
+    hwEditor.colorOverlayMode = 'presets';
+    el.textContent = '';
+    const quick = getMgrPenQuickColors();
+    const presets = getMgrPenColorPresets();
+    const activeHex = normalizeHexColor(quick[hwEditor.activeColorSlot], '#1F2937');
+
+    const head = document.createElement('div');
+    head.className = 'mgr-color-head';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'mgr-color-nav';
+    closeBtn.textContent = '×';
+    closeBtn.addEventListener('click', closeMgrColorOverlay);
+    const title = document.createElement('span');
+    title.textContent = 'ペンのカラー';
+    const sp = document.createElement('div');
+    sp.style.width = '28px';
+    head.append(closeBtn, title, sp);
+    el.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'mgr-color-body';
+    const grid = document.createElement('div');
+    grid.className = 'mgr-preset-grid';
+    presets.forEach((hex) => {
+      const norm = normalizeHexColor(hex);
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'mgr-preset-dot' + (norm === activeHex ? ' active' : '');
+      dot.style.backgroundColor = norm;
+      dot.addEventListener('click', async () => {
+        const nextQuick = [...getMgrPenQuickColors()];
+        nextQuick[hwEditor.activeColorSlot] = norm;
+        if (!state.meta.settings) state.meta.settings = deepClone(DEFAULT_META.settings);
+        state.meta.settings.penQuickColors = nextQuick;
+        state.meta = await api.saveMeta(state.meta);
+        hwEditor.tool = 'pen';
+        hwEditor.color = norm;
+        closeMgrColorOverlay();
+        updateHwModalControls();
+      });
+      grid.appendChild(dot);
+    });
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'mgr-preset-add';
+    addBtn.textContent = '+';
+    addBtn.addEventListener('click', openMgrColorCustom);
+    grid.appendChild(addBtn);
+
+    body.appendChild(grid);
+    el.appendChild(body);
+    el.classList.remove('hidden');
+  }
+
+  function openMgrColorCustom() {
+    const el = document.getElementById('hw-color-overlay');
+    if (!el) return;
+    hwEditor.colorOverlayMode = 'custom';
+    el.textContent = '';
+    const quick = getMgrPenQuickColors();
+    let workingHex = normalizeHexColor(quick[hwEditor.activeColorSlot], '#1F2937');
+
+    const head = document.createElement('div');
+    head.className = 'mgr-color-head';
+    const backBtn = document.createElement('button');
+    backBtn.type = 'button';
+    backBtn.className = 'mgr-color-nav';
+    backBtn.textContent = '‹';
+    backBtn.addEventListener('click', openMgrColorPresets);
+    const title = document.createElement('span');
+    title.textContent = 'カスタムカラー';
+    const doneBtn = document.createElement('button');
+    doneBtn.type = 'button';
+    doneBtn.className = 'mgr-btn sm primary';
+    doneBtn.textContent = '完了';
+    doneBtn.addEventListener('click', closeMgrColorOverlay);
+    head.append(backBtn, title, doneBtn);
+    el.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'mgr-color-body';
+    const matrix = document.createElement('div');
+    matrix.className = 'mgr-matrix-grid';
+
+    const controls = document.createElement('div');
+    controls.className = 'mgr-custom-row';
+    const addPresetBtn = document.createElement('button');
+    addPresetBtn.type = 'button';
+    addPresetBtn.className = 'mgr-btn sm';
+    addPresetBtn.textContent = '＋ プリセットに追加';
+
+    const hexPill = document.createElement('div');
+    hexPill.className = 'mgr-hex-pill';
+    const hexLbl = document.createElement('span');
+    hexLbl.textContent = 'HEX';
+    const hexInput = document.createElement('input');
+    hexInput.type = 'text';
+    hexInput.className = 'mgr-hex-input';
+    hexInput.maxLength = 6;
+    hexInput.value = workingHex.slice(1);
+    hexPill.append(hexLbl, hexInput);
+
+    const wheel = document.createElement('input');
+    wheel.type = 'color';
+    wheel.className = 'mgr-hw-color-input';
+    wheel.value = workingHex;
+
+    async function commitColor(nextHex) {
+      workingHex = normalizeHexColor(nextHex, workingHex);
+      hexInput.value = workingHex.slice(1);
+      wheel.value = workingHex;
+      matrix.querySelectorAll('.mgr-matrix-cell').forEach((c) => {
+        c.classList.toggle('picked', c.dataset.hex === workingHex);
+      });
+      const nextQuick = [...getMgrPenQuickColors()];
+      nextQuick[hwEditor.activeColorSlot] = workingHex;
+      if (!state.meta.settings) state.meta.settings = deepClone(DEFAULT_META.settings);
+      state.meta.settings.penQuickColors = nextQuick;
+      state.meta = await api.saveMeta(state.meta);
+      hwEditor.tool = 'pen';
+      hwEditor.color = workingHex;
+      updateHwModalControls();
+    }
+
+    MGR_MATRIX_LIGHTS.forEach((light) => {
+      MGR_MATRIX_HUES.forEach((hue) => {
+        const hex = hue === null ? mgrHslToHex(0, 0, Math.round((light - 18) * 1.45)) : mgrHslToHex(hue, 82, light);
+        const cell = document.createElement('button');
+        cell.type = 'button';
+        cell.className = 'mgr-matrix-cell' + (hex === workingHex ? ' picked' : '');
+        cell.dataset.hex = hex;
+        cell.style.backgroundColor = hex;
+        cell.addEventListener('click', () => commitColor(hex));
+        matrix.appendChild(cell);
+      });
+    });
+
+    addPresetBtn.addEventListener('click', async () => {
+      const nextPresets = [...getMgrPenColorPresets()];
+      if (!nextPresets.includes(workingHex)) {
+        nextPresets.push(workingHex);
+        if (!state.meta.settings) state.meta.settings = deepClone(DEFAULT_META.settings);
+        state.meta.settings.penColorPresets = nextPresets;
+        state.meta = await api.saveMeta(state.meta);
+        showToast('ペンのプリセットに追加しました');
+      }
+      openMgrColorPresets();
+    });
+
+    hexInput.addEventListener('change', () => {
+      const clean = hexInput.value.trim().replace(/^#/, '');
+      if (/^[0-9a-fA-F]{6}$/.test(clean)) commitColor('#' + clean);
+      else hexInput.value = workingHex.slice(1);
+    });
+    wheel.addEventListener('input', () => commitColor(wheel.value));
+
+    controls.append(addPresetBtn, hexPill, wheel);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'mgr-color-del';
+    delBtn.textContent = 'カラーを削除';
+    delBtn.addEventListener('click', async () => {
+      const curPresets = [...getMgrPenColorPresets()];
+      const idx = curPresets.indexOf(workingHex);
+      if (idx >= 0 && curPresets.length > 1) {
+        curPresets.splice(idx, 1);
+        state.meta.settings.penColorPresets = curPresets;
+        showToast('プリセットから削除しました');
+      }
+      const fb = DEFAULT_META.settings.penQuickColors[hwEditor.activeColorSlot] || '#1F2937';
+      const nextQuick = [...getMgrPenQuickColors()];
+      nextQuick[hwEditor.activeColorSlot] = fb;
+      state.meta.settings.penQuickColors = nextQuick;
+      state.meta = await api.saveMeta(state.meta);
+      hwEditor.tool = 'pen';
+      hwEditor.color = fb;
+      updateHwModalControls();
+      openMgrColorPresets();
+    });
+
+    body.append(matrix, controls, delBtn);
+    el.appendChild(body);
+    el.classList.remove('hidden');
+  }
 
   function renderHwModalCanvas() {
     const svg = document.getElementById('hw-modal-svg');
@@ -699,10 +927,66 @@
     document.querySelectorAll('.hw-tool-btn').forEach((b) => {
       b.classList.toggle('active', b.dataset.tool === hwEditor.tool);
     });
-    document.querySelectorAll('.mgr-hw-swatch').forEach((b) => {
-      b.classList.toggle('active', b.dataset.color.toLowerCase() === hwEditor.color.toLowerCase());
+    document.querySelectorAll('.hw-width-btn').forEach((b) => {
+      b.classList.toggle('active', hwEditor.tool === 'pen' && Number(b.dataset.width) === hwEditor.width);
     });
-    document.getElementById('hw-color-picker').value = hwEditor.color;
+
+    const quickHost = document.getElementById('hw-quick-colors');
+    if (quickHost) {
+      quickHost.textContent = '';
+      const quick = getMgrPenQuickColors();
+      quick.forEach((hex, idx) => {
+        const norm = normalizeHexColor(hex);
+        const isAct = hwEditor.tool === 'pen' && idx === hwEditor.activeColorSlot;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mgr-hw-qcolor' + (isAct ? ' active' : '');
+        btn.style.backgroundColor = norm;
+        if (isAct) {
+          const chev = document.createElementNS(SVG_NS, 'svg');
+          chev.setAttribute('viewBox', '0 0 10 10');
+          chev.setAttribute('width', '10');
+          chev.setAttribute('height', '10');
+          chev.setAttribute('fill', 'none');
+          chev.setAttribute('stroke', isDarkHex(norm) ? '#FFFFFF' : '#111827');
+          chev.setAttribute('stroke-width', '1.8');
+          chev.setAttribute('stroke-linecap', 'round');
+          chev.setAttribute('stroke-linejoin', 'round');
+          const p = document.createElementNS(SVG_NS, 'path');
+          p.setAttribute('d', 'M3.5 2 L6.5 5 L3.5 8');
+          chev.appendChild(p);
+          btn.appendChild(chev);
+        }
+        btn.addEventListener('click', () => {
+          if (hwEditor.tool === 'pen' && idx === hwEditor.activeColorSlot) {
+            if (hwEditor.colorOverlayMode === 'presets') closeMgrColorOverlay();
+            else openMgrColorPresets();
+          } else {
+            hwEditor.activeColorSlot = idx;
+            hwEditor.tool = 'pen';
+            hwEditor.color = norm;
+            closeMgrColorOverlay();
+            updateHwModalControls();
+          }
+        });
+        quickHost.appendChild(btn);
+      });
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'mgr-hw-qadd';
+      addBtn.textContent = '+';
+      addBtn.title = 'カスタムカラーを選ぶ';
+      addBtn.addEventListener('click', () => {
+        if (hwEditor.colorOverlayMode === 'custom') closeMgrColorOverlay();
+        else {
+          hwEditor.tool = 'pen';
+          openMgrColorCustom();
+          updateHwModalControls();
+        }
+      });
+      quickHost.appendChild(addBtn);
+    }
+
     document.getElementById('hw-undo-btn').disabled = hwEditor.undoStack.length === 0;
     document.getElementById('hw-redo-btn').disabled = hwEditor.redoStack.length === 0;
   }
@@ -718,6 +1002,10 @@
     hwEditor.undoStack = [];
     hwEditor.redoStack = [];
     hwEditor.tool = 'pen';
+    const q = getMgrPenQuickColors();
+    hwEditor.activeColorSlot = 0;
+    hwEditor.color = normalizeHexColor(q[0], '#1F2937');
+    closeMgrColorOverlay();
     hwEditor.isDown = false;
     hwEditor.activeStroke = null;
     hwEditor.activePathEl = null;
@@ -737,6 +1025,7 @@
   }
 
   function closeHandwritingEditor() {
+    closeMgrColorOverlay();
     hwEditor.isDown = false;
     hwEditor.activeStroke = null;
     hwEditor.activePathEl = null;
@@ -2174,29 +2463,17 @@
     document.querySelectorAll('.hw-tool-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         hwEditor.tool = btn.dataset.tool;
+        if (hwEditor.tool !== 'pen') closeMgrColorOverlay();
         updateHwModalControls();
       });
     });
 
-    document.querySelectorAll('.mgr-hw-swatch').forEach((btn) => {
+    document.querySelectorAll('.hw-width-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        hwEditor.color = btn.dataset.color;
-        if (hwEditor.tool === 'eraser' || hwEditor.tool === 'marker') hwEditor.tool = 'pen';
+        hwEditor.tool = 'pen';
+        hwEditor.width = Number(btn.dataset.width) || 4;
         updateHwModalControls();
       });
-    });
-
-    document.getElementById('hw-color-picker').addEventListener('input', (e) => {
-      hwEditor.color = e.target.value;
-      if (hwEditor.tool === 'eraser' || hwEditor.tool === 'marker') hwEditor.tool = 'pen';
-      updateHwModalControls();
-    });
-
-    const widthSlider = document.getElementById('hw-width-slider');
-    const widthValue = document.getElementById('hw-width-value');
-    widthSlider.addEventListener('input', () => {
-      hwEditor.width = Number(widthSlider.value);
-      widthValue.textContent = widthSlider.value;
     });
 
     document.getElementById('hw-undo-btn').addEventListener('click', () => {

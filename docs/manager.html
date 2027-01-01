@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="gn-manager-app" content="1" />
   <title>メモの一覧・整理 | Site Highlighter</title>
-  <link rel="stylesheet" href="./manager.css?v=20270101153515" />
+  <link rel="stylesheet" href="./manager.css?v=20270101154458" />
 </head>
 <body>
   <header class="mgr-header">
@@ -189,25 +189,32 @@
       </div>
       <div id="hw-modal-canvas-wrap" class="mgr-hw-canvas-wrap">
         <svg id="hw-modal-svg" viewBox="0 0 500 500" aria-label="手書きキャンバス"></svg>
+        <div id="hw-color-overlay" class="mgr-color-overlay hidden"></div>
       </div>
       <div class="mgr-hw-toolbar">
         <div class="mgr-inline-actions">
-          <button type="button" class="mgr-btn sm hw-tool-btn active" data-tool="pen">ペン</button>
-          <button type="button" class="mgr-btn sm hw-tool-btn" data-tool="marker">蛍光</button>
-          <button type="button" class="mgr-btn sm hw-tool-btn" data-tool="eraser">消しゴム</button>
+          <button type="button" class="mgr-hw-icon-btn hw-tool-btn active" data-tool="pen" title="ペン" aria-label="ペン">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M11.6 2.4a1.4 1.4 0 0 1 2 2L5.4 12.6 2.5 13.5l.9-2.9L11.6 2.4z"/><path d="M10 4l2 2"/></svg>
+          </button>
+          <button type="button" class="mgr-hw-icon-btn hw-tool-btn" data-tool="marker" title="マーカー" aria-label="マーカー">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 2.6l3.8 3.8-6.4 6.4H3.2V9l6.4-6.4z"/><path d="M2.5 14h11"/></svg>
+          </button>
+          <button type="button" class="mgr-hw-icon-btn hw-tool-btn" data-tool="eraser" title="消しゴム" aria-label="消しゴム">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 3.2l4.3 4.3-4.6 4.6a1.4 1.4 0 0 1-2 0L3.3 9.2a1.4 1.4 0 0 1 0-2l5.2-4z"/><path d="M6 12.5h7"/></svg>
+          </button>
         </div>
-        <div class="mgr-inline-actions">
-          <button type="button" class="mgr-hw-swatch active" data-color="#1E293B" style="background:#1E293B;" aria-label="黒"></button>
-          <button type="button" class="mgr-hw-swatch" data-color="#DC2626" style="background:#DC2626;" aria-label="赤"></button>
-          <button type="button" class="mgr-hw-swatch" data-color="#2563EB" style="background:#2563EB;" aria-label="青"></button>
-          <button type="button" class="mgr-hw-swatch" data-color="#15803D" style="background:#15803D;" aria-label="緑"></button>
-          <input id="hw-color-picker" type="color" value="#1E293B" class="mgr-hw-color-input" aria-label="カスタム色" />
+        <div class="mgr-hw-width-group">
+          <button type="button" class="mgr-hw-width-btn hw-width-btn" data-width="2" title="細" aria-label="細">
+            <svg viewBox="0 0 12 16" width="12" height="14"><line x1="6" y1="3" x2="6" y2="13" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>
+          </button>
+          <button type="button" class="mgr-hw-width-btn hw-width-btn active" data-width="4" title="中" aria-label="中">
+            <svg viewBox="0 0 12 16" width="12" height="14"><line x1="6" y1="3" x2="6" y2="13" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+          </button>
+          <button type="button" class="mgr-hw-width-btn hw-width-btn" data-width="7" title="太" aria-label="太">
+            <svg viewBox="0 0 12 16" width="12" height="14"><line x1="6" y1="3" x2="6" y2="13" stroke="currentColor" stroke-width="4.8" stroke-linecap="round"/></svg>
+          </button>
         </div>
-        <label class="mgr-alpha-label">
-          <span>太さ</span>
-          <input id="hw-width-slider" type="range" min="1" max="12" step="0.5" value="3" />
-          <span id="hw-width-value">3</span>
-        </label>
+        <div id="hw-quick-colors" class="mgr-inline-actions"></div>
       </div>
       <div id="hw-clear-confirm" class="mgr-confirm-bar hidden">
         <span>手書きをすべて消去しますか？</span>
@@ -218,8 +225,12 @@
       </div>
       <div class="mgr-modal-foot">
         <div class="mgr-inline-actions">
-          <button id="hw-undo-btn" type="button" class="mgr-btn sm">戻す</button>
-          <button id="hw-redo-btn" type="button" class="mgr-btn sm">進む</button>
+          <button id="hw-undo-btn" type="button" class="mgr-hw-icon-btn" title="戻す" aria-label="戻す">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 4.5L2.5 7.5l3 3"/><path d="M3 7.5h6.5a3.5 3.5 0 0 1 0 7H7"/></svg>
+          </button>
+          <button id="hw-redo-btn" type="button" class="mgr-hw-icon-btn" title="進む" aria-label="進む">
+            <svg viewBox="0 0 16 16" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.5 4.5l3 3-3 3"/><path d="M13 7.5H6.5a3.5 3.5 0 0 0 0 7H9"/></svg>
+          </button>
           <button id="hw-clear-btn" type="button" class="mgr-btn sm danger">全消去</button>
         </div>
         <div class="mgr-inline-actions">
@@ -232,6 +243,6 @@
 
   <div id="mgr-toast" class="mgr-toast" role="status" aria-live="polite"></div>
 
-  <script src="./manager.js?v=20270101153515"></script>
+  <script src="./manager.js?v=20270101154458"></script>
 </body>
 </html>

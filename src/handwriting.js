@@ -13,9 +13,62 @@ import { getOpenAnnotation } from './state.js';
 import { saveMeta } from './storage.js';
 import { deepClone, genId, isDarkHexColor, normalizeHexColor } from './utils.js';
 
+function createHwIconSvg(kind) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 16 16');
+  svg.setAttribute('width', '14');
+  svg.setAttribute('height', '14');
+  svg.setAttribute('fill', 'none');
+  svg.setAttribute('stroke', 'currentColor');
+  svg.setAttribute('stroke-width', '1.6');
+  svg.setAttribute('stroke-linecap', 'round');
+  svg.setAttribute('stroke-linejoin', 'round');
+
+  const addPath = (d) => {
+    const p = document.createElementNS(SVG_NS, 'path');
+    p.setAttribute('d', d);
+    svg.appendChild(p);
+  };
+
+  if (kind === 'pen') {
+    addPath('M11.6 2.4a1.4 1.4 0 0 1 2 2L5.4 12.6 2.5 13.5l.9-2.9L11.6 2.4z');
+    addPath('M10 4l2 2');
+  } else if (kind === 'marker') {
+    addPath('M9.6 2.6l3.8 3.8-6.4 6.4H3.2V9l6.4-6.4z');
+    addPath('M2.5 14h11');
+  } else if (kind === 'eraser') {
+    addPath('M8.5 3.2l4.3 4.3-4.6 4.6a1.4 1.4 0 0 1-2 0L3.3 9.2a1.4 1.4 0 0 1 0-2l5.2-4z');
+    addPath('M6 12.5h7');
+  } else if (kind === 'undo') {
+    addPath('M5.5 4.5L2.5 7.5l3 3');
+    addPath('M3 7.5h6.5a3.5 3.5 0 0 1 0 7H7');
+  } else if (kind === 'redo') {
+    addPath('M10.5 4.5l3 3-3 3');
+    addPath('M13 7.5H6.5a3.5 3.5 0 0 0 0 7H9');
+  }
+  return svg;
+}
+
+function createThicknessBarSvg(strokeWidth) {
+  const svg = document.createElementNS(SVG_NS, 'svg');
+  svg.setAttribute('viewBox', '0 0 12 16');
+  svg.setAttribute('width', '12');
+  svg.setAttribute('height', '14');
+  const line = document.createElementNS(SVG_NS, 'line');
+  line.setAttribute('x1', '6');
+  line.setAttribute('y1', '3');
+  line.setAttribute('x2', '6');
+  line.setAttribute('y2', '13');
+  line.setAttribute('stroke', 'currentColor');
+  line.setAttribute('stroke-width', String(strokeWidth));
+  line.setAttribute('stroke-linecap', 'round');
+  svg.appendChild(line);
+  return svg;
+}
+
 // =========================================================
 // SVG手書きパッド（500x500仮想座標・間引き・消しゴム・Undo/Redo）
-// 3段階カラーUI（クイック色3枠＋プリセット一覧＋カスタム色）対応
+// GoodNotes風アイコンバー＋3段階カラーUI対応
 // =========================================================
 export function createHandwritingController({
   state,
@@ -79,7 +132,7 @@ export function createHandwritingController({
         state.meta = await saveMeta(state.meta);
         state.hwTool = 'pen';
         state.hwColor = normHex;
-        if (state.hwWidth > 8) state.hwWidth = 3;
+        if (state.hwWidth > 8) state.hwWidth = 4;
         closeColorPanel();
         renderHwToolbar();
       },
@@ -104,7 +157,7 @@ export function createHandwritingController({
         state.meta = await saveMeta(state.meta);
         state.hwTool = 'pen';
         state.hwColor = nextHex;
-        if (state.hwWidth > 8) state.hwWidth = 3;
+        if (state.hwWidth > 8) state.hwWidth = 4;
         renderHwToolbar();
       },
       onAddPreset: async (hex) => {
@@ -249,6 +302,7 @@ export function createHandwritingController({
     ann.updatedAt = new Date().toISOString();
     await onSave();
     renderHwStrokes(ann);
+    renderHwToolbar();
     onBadgesDirty();
     if (state.isListOpen) onListDirty();
   }
@@ -263,6 +317,7 @@ export function createHandwritingController({
     ann.updatedAt = new Date().toISOString();
     await onSave();
     renderHwStrokes(ann);
+    renderHwToolbar();
     onBadgesDirty();
     if (state.isListOpen) onListDirty();
   }
@@ -285,19 +340,22 @@ export function createHandwritingController({
     syncActiveSlotToHwColor();
     const quick = getPenQuickColors();
 
+    // 左側：ペン・マーカー・消しゴム（モノクロSVGアイコン）＋ 太さ3枠
     const leftGrp = document.createElement('div');
     leftGrp.className = 'gn-hw-group';
 
     const tools = [
       { id: 'pen', label: 'ペン' },
-      { id: 'marker', label: '蛍光' },
-      { id: 'eraser', label: '消す' }
+      { id: 'marker', label: 'マーカー' },
+      { id: 'eraser', label: '消しゴム' }
     ];
     for (const t of tools) {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'gn-hw-btn' + (state.hwTool === t.id ? ' active' : '');
-      b.textContent = t.label;
+      b.className = 'gn-hw-icon-btn' + (state.hwTool === t.id ? ' active' : '');
+      b.title = t.label;
+      b.setAttribute('aria-label', t.label);
+      b.appendChild(createHwIconSvg(t.id));
       b.addEventListener('click', () => {
         state.hwTool = t.id;
         if (t.id === 'marker') {
@@ -306,7 +364,7 @@ export function createHandwritingController({
           closeColorPanel();
         } else if (t.id === 'pen') {
           state.hwColor = normalizeHexColor(quick[activeColorSlot], '#1F2937');
-          if (state.hwWidth > 8) state.hwWidth = 3;
+          if (state.hwWidth > 8) state.hwWidth = 4;
         } else {
           closeColorPanel();
         }
@@ -315,7 +373,31 @@ export function createHandwritingController({
       leftGrp.appendChild(b);
     }
 
-    // 3段階カラーUIのクイック色枠（テキストと統一）
+    const widthGroup = document.createElement('div');
+    widthGroup.className = 'gn-tb-size-group';
+    const widths = [
+      { w: 2, bar: 1.5, label: '細' },
+      { w: 4, bar: 3, label: '中' },
+      { w: 7, bar: 4.8, label: '太' }
+    ];
+    for (const item of widths) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className =
+        'gn-tb-size-btn' + (state.hwTool === 'pen' && state.hwWidth === item.w ? ' active' : '');
+      b.title = '太さ：' + item.label;
+      b.setAttribute('aria-label', '太さ：' + item.label);
+      b.appendChild(createThicknessBarSvg(item.bar));
+      b.addEventListener('click', () => {
+        state.hwTool = 'pen';
+        state.hwWidth = item.w;
+        renderHwToolbar();
+      });
+      widthGroup.appendChild(b);
+    }
+    leftGrp.appendChild(widthGroup);
+
+    // 3段階カラーUIのクイック色枠
     const colorWrap = document.createElement('div');
     colorWrap.className = 'gn-tb-colors';
 
@@ -341,7 +423,7 @@ export function createHandwritingController({
           activeColorSlot = idx;
           state.hwTool = 'pen';
           state.hwColor = norm;
-          if (state.hwWidth > 8) state.hwWidth = 3;
+          if (state.hwWidth > 8) state.hwWidth = 4;
           closeColorPanel();
           renderHwToolbar();
         }
@@ -368,46 +450,34 @@ export function createHandwritingController({
     leftGrp.appendChild(colorWrap);
     hwToolbar.appendChild(leftGrp);
 
+    // 右側：戻す・進む矢印アイコン ＋ 指描き/ペン専用切替
     const rightGrp = document.createElement('div');
     rightGrp.className = 'gn-hw-group';
 
-    const widths = [
-      { w: 2, label: '細' },
-      { w: 4, label: '中' },
-      { w: 7, label: '太' }
-    ];
-    for (const item of widths) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className =
-        'gn-hw-btn' + (state.hwTool === 'pen' && state.hwWidth === item.w ? ' active' : '');
-      b.textContent = item.label;
-      b.addEventListener('click', () => {
-        state.hwTool = 'pen';
-        state.hwWidth = item.w;
-        renderHwToolbar();
-      });
-      rightGrp.appendChild(b);
-    }
-
     const undoBtn = document.createElement('button');
     undoBtn.type = 'button';
-    undoBtn.className = 'gn-hw-btn';
-    undoBtn.textContent = '戻す';
+    undoBtn.className = 'gn-hw-icon-btn';
+    undoBtn.title = '戻す';
+    undoBtn.setAttribute('aria-label', '戻す');
+    undoBtn.disabled = state.hwUndoStack.length === 0;
+    undoBtn.appendChild(createHwIconSvg('undo'));
     undoBtn.addEventListener('click', () => hwUndo());
     rightGrp.appendChild(undoBtn);
 
     const redoBtn = document.createElement('button');
     redoBtn.type = 'button';
-    redoBtn.className = 'gn-hw-btn';
-    redoBtn.textContent = '進む';
+    redoBtn.className = 'gn-hw-icon-btn';
+    redoBtn.title = '進む';
+    redoBtn.setAttribute('aria-label', '進む');
+    redoBtn.disabled = state.hwRedoStack.length === 0;
+    redoBtn.appendChild(createHwIconSvg('redo'));
     redoBtn.addEventListener('click', () => hwRedo());
     rightGrp.appendChild(redoBtn);
 
     const fingerBtn = document.createElement('button');
     fingerBtn.type = 'button';
     fingerBtn.className = 'gn-hw-btn' + (state.hwFingerDraw ? ' active' : '');
-    fingerBtn.textContent = state.hwFingerDraw ? '指描き：可' : 'ペン専用';
+    fingerBtn.textContent = state.hwFingerDraw ? '指描き' : 'ペン専用';
     fingerBtn.addEventListener('click', () => {
       state.hwFingerDraw = !state.hwFingerDraw;
       renderHwToolbar();
@@ -418,7 +488,6 @@ export function createHandwritingController({
     hwToolbar.appendChild(rightGrp);
   }
 
-  // SVG手書きエリア限定のスクロール抑止
   function preventSvgTouchScroll(e) {
     const hasStylus =
       e.touches && Array.from(e.touches).some((t) => t.touchType === 'stylus');
@@ -512,6 +581,7 @@ export function createHandwritingController({
         ann.note.text.body.trim().length > 0 || ann.note.handwriting.strokes.length > 0;
       ann.updatedAt = new Date().toISOString();
       await onSave();
+      renderHwToolbar();
       onBadgesDirty();
       if (state.isListOpen) onListDirty();
     }

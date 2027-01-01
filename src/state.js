@@ -38,8 +38,7 @@ export function createAppState() {
     overlapIds: [],
     activeTab: 'text',
     isTextEditing: false,
-    isCardExpanded: false,
-    isCardPinned: false,
+    cardWidth: null,
     cardPos: { x: null, y: null },
     // 手書き状態（指描き：可を初期値）
     hwTool: 'pen',

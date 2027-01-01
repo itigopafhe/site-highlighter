@@ -277,6 +277,64 @@ export function createCardController({
     showToast
   });
 
+  // 右下コーナーのドラッグリサイズハンドル（モノクロSVG）
+  const resizeHandle = document.createElement('div');
+  resizeHandle.className = 'gn-card-resize-handle';
+  resizeHandle.title = 'ドラッグして付箋サイズを変更';
+  resizeHandle.setAttribute('aria-label', '付箋サイズを変更');
+  const gripSvg = document.createElementNS(SVG_NS, 'svg');
+  gripSvg.setAttribute('viewBox', '0 0 12 12');
+  gripSvg.setAttribute('width', '12');
+  gripSvg.setAttribute('height', '12');
+  gripSvg.setAttribute('fill', 'none');
+  gripSvg.setAttribute('stroke', 'currentColor');
+  gripSvg.setAttribute('stroke-width', '1.5');
+  gripSvg.setAttribute('stroke-linecap', 'round');
+  const gLine1 = document.createElementNS(SVG_NS, 'line');
+  gLine1.setAttribute('x1', '10'); gLine1.setAttribute('y1', '3');
+  gLine1.setAttribute('x2', '3');  gLine1.setAttribute('y2', '10');
+  const gLine2 = document.createElementNS(SVG_NS, 'line');
+  gLine2.setAttribute('x1', '10'); gLine2.setAttribute('y1', '7');
+  gLine2.setAttribute('x2', '7');  gLine2.setAttribute('y2', '10');
+  gripSvg.append(gLine1, gLine2);
+  resizeHandle.appendChild(gripSvg);
+  card.appendChild(resizeHandle);
+
+  let resizeActive = false;
+  let resizeStartX = 0;
+  let resizeStartW = 340;
+  resizeHandle.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    resizeHandle.setPointerCapture(e.pointerId);
+    resizeActive = true;
+    resizeStartX = e.clientX;
+    resizeStartW = card.getBoundingClientRect().width || 340;
+  });
+  resizeHandle.addEventListener('pointermove', (e) => {
+    if (!resizeActive) return;
+    e.preventDefault();
+    const maxW = Math.max(280, Math.min(680, window.innerWidth - 16));
+    const nextW = Math.round(Math.max(280, Math.min(maxW, resizeStartW + (e.clientX - resizeStartX))));
+    state.cardWidth = nextW;
+    card.style.width = nextW + 'px';
+    const rect = card.getBoundingClientRect();
+    if (rect.right > window.innerWidth - 8) {
+      const clampedX = Math.max(8, window.innerWidth - nextW - 8);
+      state.cardPos.x = clampedX;
+      card.style.left = clampedX + 'px';
+    }
+  });
+  const endResize = (e) => {
+    if (!resizeActive) return;
+    resizeActive = false;
+    if (resizeHandle.hasPointerCapture && resizeHandle.hasPointerCapture(e.pointerId)) {
+      resizeHandle.releasePointerCapture(e.pointerId);
+    }
+  };
+  resizeHandle.addEventListener('pointerup', endResize);
+  resizeHandle.addEventListener('pointercancel', endResize);
+
   // テキスト設定ヘルパー
   function getQuickColors() {
     const arr = state.meta && state.meta.settings && state.meta.settings.textQuickColors;
@@ -1335,37 +1393,7 @@ export function createCardController({
     }
     cardMenu.appendChild(rowTpl);
 
-    const viewDivider = document.createElement('div');
-    viewDivider.className = 'gn-menu-divider';
-    cardMenu.appendChild(viewDivider);
 
-    const rowView = document.createElement('div');
-    rowView.className = 'gn-menu-row';
-    const lblV = document.createElement('span');
-    lblV.className = 'gn-menu-label';
-    lblV.textContent = '表示';
-    rowView.appendChild(lblV);
-
-    const expandToggleBtn = document.createElement('button');
-    expandToggleBtn.className = 'gn-chip-btn' + (state.isCardExpanded ? ' active' : '');
-    expandToggleBtn.textContent = state.isCardExpanded ? '標準サイズに戻す' : 'カードを拡大';
-    expandToggleBtn.addEventListener('click', () => {
-      state.isCardExpanded = !state.isCardExpanded;
-      renderCard();
-    });
-    rowView.appendChild(expandToggleBtn);
-
-    const pinToggleBtn = document.createElement('button');
-    pinToggleBtn.className = 'gn-chip-btn' + (state.isCardPinned ? ' active' : '');
-    pinToggleBtn.textContent = state.isCardPinned ? '固定中（解除）' : '画面に固定';
-    pinToggleBtn.addEventListener('click', () => {
-      state.isCardPinned = !state.isCardPinned;
-      renderCard();
-      showToast(state.isCardPinned ? '付箋を画面に固定' : '固定を解除');
-    });
-    rowView.appendChild(pinToggleBtn);
-
-    cardMenu.appendChild(rowView);
   }
 
   function renderCard() {
@@ -1375,7 +1403,10 @@ export function createCardController({
       return;
     }
     card.classList.add('open');
-    card.classList.toggle('expanded', state.isCardExpanded);
+    if (typeof state.cardWidth === 'number') {
+      const maxW = Math.max(280, Math.min(680, window.innerWidth - 16));
+      card.style.width = Math.max(280, Math.min(maxW, state.cardWidth)) + 'px';
+    }
     applyPaperStyle(ann);
 
     overlapBox.textContent = '';
