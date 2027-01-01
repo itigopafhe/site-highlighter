@@ -1,0 +1,25 @@
+# Site Highlighter
+
+> Web記事にマーカーとテキスト・手書き付箋を残せる、無料のブラウザ向けユーザースクリプト（iPhone・iPad Safari / PC Chrome・Edge・Firefox・Mac Safari 対応）。すべてのデータは端末内だけに保存され、外部サーバーへ送信されません。
+
+## 概要 / Overview
+Site Highlighter is a free, privacy-first web highlighter and floating sticky notes tool (Userscript) inspired by GoodNotes. It works on iPhone & iPad Safari (including Apple Pencil support) as well as desktop browsers (Chrome, Edge, Firefox, Mac Safari). All highlights, text notes, and SVG handwriting sketches stay strictly on the user's device.
+
+## 主な機能 / Key Features
+- **レイアウトを崩さないマーカー**：CSS Custom Highlight API を利用し、元のWeb記事のレイアウトを壊さずに複数色のマーカーを引けます。
+- **テキスト付箋**：文字サイズ（小・中・大）、フォント（ゴシック・明朝・丸ゴシック・等幅）、3段階カラー選択（クイック色・プリセット・カスタム色）、URLリンク、別記事へのメモリンクに対応。
+- **手書き付箋**：Apple Pencil 自動検知、ペン・蛍光ペン・消しゴム・太さ3段階・戻す／進む・3段階カラー選択に対応。付箋の右下ドラッグでサイズを自由に変更できます。
+- **PCブラウザ最適化**：マウスで文章を選択すると即座に色選択・`＋付箋`のクイックバーを表示。`Esc` / `Ctrl + Enter` / `Ctrl + Z` / `Alt + M` のキーボードショートカットに対応。
+- **メモの一覧・整理＆バックアップ**：保存した記事・マーカー・付箋・手書きメモを横断検索・タグ整理・JSONバックアップ＆復元可能。
+- **完全無料・端末内保存**：外部サーバー送信やトラッキングなし。
+
+## 対応環境 / Supported Platforms
+- **PC**: Chrome, Edge, Firefox（Tampermonkey 拡張機能経由・無料・自動更新対応）, Mac Safari（Userscripts / Stay for Safari / Tampermonkey）
+- **iPhone / iPad**: Safari（Userscripts 拡張機能・無料、または Stay for Safari / Tampermonkey）
+
+## ページ一覧 / Pages
+- [トップ・使い方・デモ](https://itigopafhe.github.io/site-highlighter/): 機能紹介、PC・スマホ別の3ステップ導入手順、デモ記事、よくある質問
+- [メモの一覧・整理](https://itigopafhe.github.io/site-highlighter/manager.html): 全記事の横断検索、タグ・フィルタ整理、手書き編集、パレット設定、バックアップ
+- [更新情報・ご要望](https://itigopafhe.github.io/site-highlighter/updates.html): 最新リリースノート、最新版への更新方法、匿名のご要望・不具合報告フォーム
+- [プライバシーポリシー](https://itigopafhe.github.io/site-highlighter/privacy.html): 端末内保存・外部送信なし・データ削除とバックアップの方針
+- [スクリプト本体 (gn-sticky.user.js)](https://itigopafhe.github.io/site-highlighter/gn-sticky.user.js): 直接インストール・自動更新対応ファイル

@@ -116,6 +116,10 @@ function updateIndexCacheQuery(indexPath, cacheKey, version) {
     .replace(
       /Site Highlighter v\d+\.\d+\.\d+/,
       `Site Highlighter v${version}`
+    )
+    .replace(
+      /("softwareVersion":\s*")\d+\.\d+\.\d+(")/,
+      `$1${version}$2`
     );
   if (nextHtml !== html) {
     writeFileSync(indexPath, nextHtml, 'utf8');
